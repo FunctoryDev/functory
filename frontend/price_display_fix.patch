@@ -1,0 +1,36 @@
+diff --git a/frontend/src/components/RecentRunsCard.jsx b/frontend/src/components/RecentRunsCard.jsx
+index 1234567..abcdefg 100644
+--- a/frontend/src/components/RecentRunsCard.jsx
++++ b/frontend/src/components/RecentRunsCard.jsx
+@@ -258,22 +258,22 @@
+                             const od = r?.pricing?.owner_discount;
+                             let normal = null, paid = null;
+                             if (od && od.eligible) {
+                                 if (Number.isFinite(od.price_public_tokens)) {
+-                                normal = Number(od.price_public_tokens);
++                                normal = Number(od.price_public_tokens) / 1000;
+                                 }
+                                 if (Number.isFinite(od.price_public_paid_tokens)) {
+-                                paid = Number(od.price_public_paid_tokens);
++                                paid = Number(od.price_public_paid_tokens) / 1000;
+                                 }
+                             }
+                             // 2) Fallback legacy
+                             if (normal == null || paid == null) {
+                                 const par = r?.parameters || {};
+                                 if (normal == null && Number.isFinite(par?._price_public_tokens)) {
+-                                normal = Number(par._price_public_tokens);
++                                normal = Number(par._price_public_tokens) / 1000;
+                                 }
+                                 if (paid == null && Number.isFinite(par?._price_public_paid_tokens)) {
+-                                paid = Number(par._price_public_paid_tokens);
++                                paid = Number(par._price_public_paid_tokens) / 1000;
+                                 }
+                             }
+                             // 3) Dernier recours
+                             if (paid == null && normal == null && Number.isFinite(r?.pricing?.total_price_tokens)) {
+-                                paid = Number(r.pricing.total_price_tokens);
++                                paid = Number(r.pricing.total_price_tokens) / 1000;
+                             }
+
+                             if (paid == null && normal == null) return <span className="text-slate-300">—</span>;

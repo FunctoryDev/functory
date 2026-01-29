@@ -1,0 +1,18 @@
+(common-backend) {
+    encode gzip
+    reverse_proxy {args.0}
+}
+
+functory.dev, functory.fr {
+    import common-backend fastapi-app-20251027174958:8080
+    tls email@functory.dev
+}
+
+http://51.178.86.233 {
+    import common-backend fastapi-app-20251027174958:8080
+}
+
+https://51.178.86.233 {
+    tls internal
+    import common-backend fastapi-app-20251027174958:8080
+}

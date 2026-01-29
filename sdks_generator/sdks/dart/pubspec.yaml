@@ -1,0 +1,11 @@
+name: functory_sdk
+description: Official Dart SDK for the Functory API
+version: 0.1.0
+homepage: https://github.com/functory/functory-dart
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dev_dependencies:
+  lints: ^3.0.0
+  test: ^1.24.0

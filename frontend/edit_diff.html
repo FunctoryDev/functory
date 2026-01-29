@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Diff Cleaner — retirer séquence retour + +</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <header class="max-w-3xl mx-auto px-4 pt-8 pb-4">
+    <h1 class="text-2xl md:text-3xl font-bold">Diff Cleaner</h1>
+    <p class="text-slate-600 mt-1">
+      Cet outil supprime uniquement les séquences <span class="font-mono">(\n+)</span> et les remplace par un simple retour à la ligne.
+    </p>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pb-16 space-y-4">
+    <section class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-4">
+      <h2 class="text-lg font-semibold mb-2">Entrée</h2>
+      <textarea
+        id="input"
+        class="w-full h-64 font-mono text-sm p-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500"
+        placeholder="Colle ici ton texte ou diff..."
+      ></textarea>
+      <div class="mt-3 flex gap-2">
+        <button id="btn-example" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200">Exemple</button>
+        <button id="btn-clear" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200">Effacer</button>
+        <button id="btn-process" class="px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 ml-auto">Nettoyer</button>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-4">
+      <h2 class="text-lg font-semibold mb-2">Sortie</h2>
+      <textarea
+        id="output"
+        class="w-full h-64 font-mono text-sm p-3 rounded-lg border border-slate-300"
+        readonly
+        placeholder="Le résultat apparaîtra ici..."
+      ></textarea>
+      <div class="mt-3 flex gap-2">
+        <button id="btn-copy" class="px-3 py-2 rounded-lg bg-slate-900 text-white hover:bg-black">Copier</button>
+        <button id="btn-download" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200">Télécharger</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast de notification -->
+  <div
+    id="toast"
+    class="fixed bottom-4 right-4 px-3 py-2 rounded-lg bg-slate-900 text-white text-sm shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"
+  >
+    Version nettoyée copiée dans le presse-papiers
+  </div>
+
+  <script>
+    const input = document.getElementById('input');
+    const output = document.getElementById('output');
+    const btnProcess = document.getElementById('btn-process');
+    const btnCopy = document.getElementById('btn-copy');
+    const btnDownload = document.getElementById('btn-download');
+    const btnClear = document.getElementById('btn-clear');
+    const btnExample = document.getElementById('btn-example');
+    const toast = document.getElementById('toast');
+
+    let toastTimeout;
+
+    function showToast(message = 'Version nettoyée copiée dans le presse-papiers') {
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0');
+        toast.classList.remove('opacity-100');
+      }, 1600);
+    }
+
+    function cleanText(text) {
+      // Remplace chaque "\n+" ou "\r\n+" par juste un retour à la ligne
+      return text.replace(/(\r?\n)\+/g, '$1');
+    }
+
+    function processText() {
+      const cleaned = cleanText(input.value);
+      output.value = cleaned;
+      return cleaned;
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          // Fallback ancien navigateur
+          const temp = document.createElement('textarea');
+          temp.value = text;
+          temp.style.position = 'fixed';
+          temp.style.top = '-1000px';
+          document.body.appendChild(temp);
+          temp.focus();
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+        }
+        showToast();
+      } catch (err) {
+        console.error('Erreur copie presse-papiers :', err);
+      }
+    }
+
+    // Nettoyage manuel
+    btnProcess.addEventListener('click', () => {
+      processText();
+    });
+
+    // Copie manuelle depuis la sortie
+    btnCopy.addEventListener('click', async () => {
+      if (!output.value) {
+        processText();
+      }
+      await copyToClipboard(output.value);
+    });
+
+    // Téléchargement du résultat
+    btnDownload.addEventListener('click', () => {
+      const blob = new Blob([output.value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cleaned.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    // Effacer les champs
+    btnClear.addEventListener('click', () => {
+      input.value = '';
+      output.value = '';
+    });
+
+    // Exemple
+    btnExample.addEventListener('click', () => {
+      input.value = `diff --git a/file.txt b/file.txt
+index 3b18..7c9d 100644
+--- a/file.txt
++++ b/file.txt
+@@ -1,2 +1,2 @@
+-Old line
++New line`;
+      output.value = '';
+    });
+
+    // ⚡️ Comportement demandé :
+    // Quand l'utilisateur COLLE dans le formulaire,
+    // on nettoie automatiquement et on met la version nettoyée dans le presse-papiers,
+    // avec notification.
+    input.addEventListener('paste', async (event) => {
+      event.preventDefault();
+
+      const clipboardData = event.clipboardData || window.clipboardData;
+      const pastedText = clipboardData ? clipboardData.getData('text') : '';
+
+      // On affiche le texte original dans l'entrée
+      input.value = pastedText;
+
+      // On nettoie et on met à jour la sortie
+      const cleaned = processText();
+
+      // Copie immédiate de la version nettoyée dans le presse-papiers + toast
+      await copyToClipboard(cleaned);
+    });
+
+    // Optionnel : synchroniser la sortie pendant que l'utilisateur édite (sans toucher au design)
+    input.addEventListener('input', () => {
+      processText();
+    });
+  </script>
+</body>
+</html>

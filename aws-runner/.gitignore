@@ -1,0 +1,20 @@
+# python
+__pycache__/
+*.pyc
+.venv/
+
+
+# archives
+*.tar
+*.tar.gz
+*.zip
+
+
+# env
+config.env
+.env
+
+
+# build
+build/
+.dist/

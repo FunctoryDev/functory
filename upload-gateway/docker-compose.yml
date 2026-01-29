@@ -1,0 +1,19 @@
+version: "3.9"
+
+services:
+  upload_api:
+    build: ./upload-api
+    container_name: upload-api
+    env_file: .env
+    ports:
+      - "${API_PORT:-8787}:8787"
+    restart: unless-stopped
+    # Pour gros uploads: évite OOM en limitant le nombre de workers/threads
+    environment:
+      UVICORN_WORKERS: "${UVICORN_WORKERS:-1}"
+      UVICORN_HTTP: "h11"    # h11 recommandé pour gros corps, pas httptools
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8787/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

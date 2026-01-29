@@ -1,0 +1,289 @@
+{
+  "schema_version": 2,
+  "product": "Functory",
+  "nav": [
+    { "id": "api", "label": "API" },
+    { "id": "python", "label": "Python SDK" }
+  ],
+  "documents": [
+    {
+      "id": "api",
+      "kind": "api",
+      "title": "Functory API v0 — Quickstart & Reference",
+      "openapi": { "url": "/docs", "label": "OpenAPI" },
+      "endpoints": [
+        {
+          "id": "tokens-balance",
+          "method": "GET",
+          "path": "/v0/me/tokens",
+          "label": "Get remaining token balance",
+          "auth": "required",
+          "description": "Return the token balance for the account associated with the provided API key.",
+          "response_example": {
+            "user_id": "usr_123",
+            "tokens": 12345,
+            "estimated_usd": 12.345,
+            "as_of": "2025-10-19T13:45:00Z"
+          }
+        },
+        {
+          "id": "search-functions",
+          "method": "GET",
+          "path": "/v0/functions/search",
+          "label": "Search public functions",
+          "auth": "optional",
+          "description": "Full-text search across public functions. Only reference existing columns (name, title, path, description, …).",
+          "query_params": [
+            { "name": "q", "type": "string", "description": "Free-text query (name, title, path, description, …).", "required": true, "minLength": 1 },
+            { "name": "limit", "type": "integer", "description": "Max results (1–100). Default 20.", "required": false, "minimum": 1, "maximum": 100, "default": 20 }
+          ],
+          "response_example": {
+            "query": "image",
+            "total": 2,
+            "items": [
+              {
+                "id": "func_01HZX…",
+                "function_id": "func_01HZX…",
+                "slug": "img-resize",
+                "public_slug": "img-resize",
+                "path": "media/img-resize",
+                "name": "img_resize",
+                "title": "Image Resizer",
+                "display_name": "Image Resizer",
+                "visibility": "public",
+                "created_by": "usr_123",
+                "created_at": "2025-10-12T09:00:00Z"
+              },
+              {
+                "id": "func_01HZY…",
+                "function_id": "func_01HZY…",
+                "slug": "img-caption",
+                "public_slug": "img-caption",
+                "path": "media/img-caption",
+                "name": "img_caption",
+                "title": "Image Captioning",
+                "display_name": "Image Captioning",
+                "visibility": "public",
+                "created_by": "usr_789",
+                "created_at": "2025-09-28T17:22:10Z"
+              }
+            ]
+          }
+        },
+        {
+          "id": "get-manifest",
+          "method": "GET",
+          "path": "/v0/functions/{slug_or_id}/manifest",
+          "label": "Get latest published manifest",
+          "auth": "optional",
+          "description": "Returns the latest published manifest for a public function. Payload is **exactly** the same as the public manifest endpoint.",
+          "path_params": [
+            { "name": "slug_or_id", "type": "string", "required": true, "description": "Function public slug or UUID." }
+          ],
+          "response_example": {
+            "function_id": "func_01HZX…",
+            "version": "3.2.1",
+            "entrypoint": "app:run",
+            "inputs_schema": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] },
+            "pricing": { "tokens_per_second": 10, "owner_discount_tokens": 1 },
+            "resources": {},
+            "meta": { "title": "Image Resizer", "description": "Resize images server-side" }
+          }
+        },
+        {
+          "id": "get-run-status",
+          "method": "GET",
+          "path": "/v0/runs/{run_id}",
+          "label": "Get run status/result",
+          "auth": "required",
+          "description": "Return a readable run state. Keys mirror the Run model. Optional helpers: filtered logs and extracted function return.",
+          "path_params": [
+            { "name": "run_id", "type": "string", "required": true, "description": "Run UUID." }
+          ],
+          "query_params": [
+            { "name": "filter_logs", "type": "boolean", "description": "If true, add `logs_filtered` using frontend-identical rules.", "required": false, "default": false },
+            { "name": "include_function_return", "type": "boolean", "description": "If true, add `function_return` extracted like the frontend.", "required": false, "default": false }
+          ],
+          "response_example": {
+            "id": "run_01J0…",
+            "run_id": "run_01J0…",
+            "function_id": "func_01HZX…",
+            "function_version_id": "fv_3.2.1",
+            "status": "completed",
+            "created_at": "2025-10-19T13:40:00Z",
+            "started_at": "2025-10-19T13:40:01Z",
+            "finished_at": "2025-10-19T13:40:03Z",
+            "duration_seconds": 2.02,
+            "cost_tokens": 21,
+            "result": { "echo": "hello" },
+            "logs_filtered": ["[INFO] starting…", "[INFO] done."],
+            "function_return": { "echo": "hello" }
+          }
+        },
+        {
+          "id": "upload-file",
+          "method": "POST",
+          "path": "/v0/files/upload",
+          "label": "Upload a file (multipart → S3/MinIO)",
+          "auth": "required",
+          "description": "Accepts `multipart/form-data`, performs a multipart upload to S3/MinIO, and creates a FileAsset/UploadSession record. Returns metadata (file_id, bucket, object_key, size) and an optional time-boxed share link.",
+          "body": {
+            "kind": "multipart/form-data",
+            "fields": [
+              { "name": "file", "type": "file", "required": true, "description": "Binary file to upload." },
+              { "name": "asset_kind", "type": "string", "required": false, "default": "user_upload", "description": "Logical category: user_upload | job_input | job_output | doc | profile_image | function_image | social_media…" },
+              { "name": "target_bucket", "type": "string", "required": false, "default": "tmp", "description": "Target bucket: public | private | tmp." },
+              { "name": "owner_id", "type": "string", "required": false, "description": "Logical parent ID (defaults to user_id from API key). Example: function_id for a function image." },
+              { "name": "part_size_mb", "type": "integer", "required": false, "default": 8, "description": "Multipart chunk size in MB (min 5, max 256)." },
+              { "name": "make_share_link_minutes", "type": "integer", "required": false, "description": "If set, returns a /dl/{token} link valid for N minutes." }
+            ]
+          },
+          "response_example": {
+            "file_id": "file_01K2…",
+            "bucket": "tmp",
+            "object_key": "uploads/2025/10/19/abc123.bin",
+            "size": 2759632,
+            "sha256": "26e91f1e…",
+            "name": "sample.bin",
+            "share_link": "/dl/1hA2b3c4d5"
+          }
+        },
+        {
+          "id": "run-function",
+          "method": "POST",
+          "path": "/v0/functions/{slug_or_id}/run",
+          "label": "Run a function (final result only)",
+          "auth": "required",
+          "description": "Executes a function and returns only the **final** result (no SSE to the client). The server streams internally.",
+          "path_params": [
+            { "name": "slug_or_id", "type": "string", "required": true, "description": "Function public slug or UUID." }
+          ],
+          "query_params": [
+            { "name": "as", "type": "enum", "enum": ["json", "download", "inline"], "required": false, "description": "Response mode: `json` (default), `download` (Content-Disposition: attachment), or `inline`." }
+          ],
+          "headers": [
+            { "name": "Accept", "type": "string", "required": false, "description": "Optional Accept override." }
+          ],
+          "body": {
+            "kind": "object",
+            "required": ["inputs"],
+            "schema": {
+              "properties": {
+                "inputs": { "type": "object", "additionalProperties": true, "description": "Key-value input arguments." },
+                "max_tokens": { "type": "integer", "minimum": 1, "description": "Maximum tokens allowed for this run (stop/error if exceeded)." }
+              }
+            },
+            "example": { "inputs": { "text": "Hello Functory!", "repeat": 2 }, "max_tokens": 1000 }
+          },
+          "response_example": {
+            "run_id": "run_01J0…",
+            "status": "completed",
+            "result": { "text": "Hello Functory! Hello Functory!" },
+            "finished_at": "2025-10-19T13:50:10Z",
+            "duration_seconds": 1.34,
+            "cost_tokens": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "python",
+      "kind": "sdk",
+      "title": "Functory Python SDK — Quickstart & Reference",
+      "intro": "Official Python SDK for Functory’s /v0 endpoints. Synchronous httpx client with ergonomic helpers and consistent error handling.",
+      "install": {
+        "pip": "pip install functory-sdk"
+      },
+      "quickstart": {
+        "description": "Instantiate the client with your API key, then call methods like tokens_balance(), search_functions(), or run_function().",
+        "code": "from functory import Functory\n\nclient = Functory(api_key=\"fk_live_xxx\", base_url=\"https://functory.dev\")\nprint(client.tokens_balance())"
+      },
+      "methods": [
+        {
+          "name": "tokens_balance",
+          "signature": "Functory.tokens_balance(timeout: float | None = None) -> dict",
+          "description": "GET /v0/me/tokens — returns token balance plus metadata.",
+          "returns": "dict — { user_id, tokens, estimated_usd, as_of }",
+          "example_code": "bal = client.tokens_balance()\nprint(bal[\"tokens\"])"
+        },
+        {
+          "name": "search_functions",
+          "signature": "Functory.search_functions(q: str, limit: int | None = None, timeout: float | None = None) -> dict",
+          "description": "GET /v0/functions/search — full-text search over public functions.",
+          "params": [
+            { "name": "q", "type": "string", "desc": "Free-text query." },
+            { "name": "limit", "type": "int", "desc": "Max results (default 20)." }
+          ],
+          "returns": "dict — { query, total, items: FunctionLite[] }",
+          "example_code": "res = client.search_functions(q=\"image\", limit=10)\nprint(len(res[\"items\"]))"
+        },
+        {
+          "name": "get_manifest",
+          "signature": "Functory.get_manifest(slug_or_id: str, timeout: float | None = None) -> dict",
+          "description": "GET /v0/functions/{slug_or_id}/manifest — fetch latest published manifest (public).",
+          "params": [
+            { "name": "slug_or_id", "type": "string", "desc": "Function slug or UUID." }
+          ],
+          "returns": "dict — manifest payload",
+          "example_code": "m = client.get_manifest(\"img-resize\")\nprint(m[\"version\"])"
+        },
+        {
+          "name": "get_run_status",
+          "signature": "Functory.get_run_status(run_id: str, filter_logs: bool = False, include_function_return: bool = False, timeout: float | None = None) -> dict",
+          "description": "GET /v0/runs/{run_id} — retrieve run status and result.",
+          "params": [
+            { "name": "run_id", "type": "string", "desc": "Run UUID." },
+            { "name": "filter_logs", "type": "bool", "desc": "Add logs_filtered." },
+            { "name": "include_function_return", "type": "bool", "desc": "Add function_return." }
+          ],
+          "returns": "dict — RunStatus",
+          "example_code": "st = client.get_run_status(\"run_01J0…\", filter_logs=True)\nprint(st[\"status\"])"
+        },
+        {
+          "name": "upload_file",
+          "signature": "Functory.upload_file(path: str, *, asset_kind: str | None = None, target_bucket: str | None = None, owner_id: str | None = None, part_size_mb: int | None = None, make_share_link_minutes: int | None = None, timeout: float | None = None) -> dict",
+          "description": "POST /v0/files/upload (multipart/form-data) — uploads a local file and returns metadata.",
+          "params": [
+            { "name": "path", "type": "string", "desc": "Local file path." },
+            { "name": "asset_kind", "type": "string", "desc": "Logical category." },
+            { "name": "target_bucket", "type": "string", "desc": "public | private | tmp." },
+            { "name": "owner_id", "type": "string", "desc": "Parent ID." },
+            { "name": "part_size_mb", "type": "int", "desc": "Multipart chunk size in MB." },
+            { "name": "make_share_link_minutes", "type": "int", "desc": "Return time-boxed share link." }
+          ],
+          "returns": "dict — file metadata",
+          "example_code": "meta = client.upload_file(\"./sample.bin\", target_bucket=\"tmp\", make_share_link_minutes=60)\nprint(meta[\"file_id\"])"
+        },
+        {
+          "name": "run_function",
+          "signature": "Functory.run_function(slug_or_id: str, inputs: dict, *, as_: str | None = None, max_tokens: int | None = None, timeout: float | None = None) -> dict",
+          "description": "POST /v0/functions/{slug_or_id}/run — executes a function, returning only the final result (no SSE to the client).",
+          "params": [
+            { "name": "slug_or_id", "type": "string", "desc": "Function slug or UUID." },
+            { "name": "inputs", "type": "dict", "desc": "Input arguments." },
+            { "name": "as_", "type": "string", "desc": "`json` (default), `download`, or `inline`." },
+            { "name": "max_tokens", "type": "int", "desc": "Max tokens for the run." }
+          ],
+          "returns": "dict — final result envelope",
+          "example_code": "out = client.run_function(\"img-resize\", {\"url\": \"https://…\", \"w\": 512, \"h\": 512})\nprint(out[\"result\"])"
+        }
+      ],
+      "errors": [
+        {
+          "name": "FunctoryError",
+          "description": "Raised for network errors or non-2xx HTTP responses. Attributes: status (HTTP code), data (parsed payload), url (requested URL)."
+        }
+      ],
+      "faq": [
+        {
+          "q": "How does authentication work?",
+          "a": "Pass your API key when creating the client. The SDK sets the header `X-API-Key: <your_key>`."
+        },
+        {
+          "q": "Does the SDK support async?",
+          "a": "Not yet. The client is synchronous (httpx.Client). You can run it in a threadpool if needed."
+        }
+      ]
+    }
+  ]
+}

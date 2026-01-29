@@ -1,0 +1,98 @@
+############################################
+# Snippets Blue/Green gérés par run.sh
+############################################
+
+# === Upstream FastAPI (backend) ===
+# Le script run.sh met à jour CE bloc :
+#  - il remplace fastapi-app-TIMESTAMP:8080
+#  - il conserve l'ancien conteneur 2h pour rollback
+# FASTAPI_UPSTREAM
+(backend-fastapi) {
+    reverse_proxy fastapi-app-TIMESTAMP:8080
+}
+# END_FASTAPI_UPSTREAM
+
+# === Upstream SSR (frontend SSR) ===
+# Le même script met à jour UNIQUEMENT ce bloc :
+#  - il remplace functory-frontend-ssr-TIMESTAMP:3000
+#  - il garde l'ancien conteneur SSR 2h aussi
+# SSR_UPSTREAM
+(frontend-ssr) {
+    reverse_proxy functory-frontend-ssr-TIMESTAMP:3000
+}
+# END_SSR_UPSTREAM
+
+
+############################################
+# STAGING
+############################################
+
+staging.functory.dev, staging.functory.fr {
+    tls email@functory.dev
+
+    # 1) API + auth backend + docs → FastAPI (blue/green backend-fastapi)
+    @api path /api/* /v0/* /v1/* /docs* /openapi.json /openapi.yaml /auth/oidc/* /auth/login /auth/logout /auth/dev-bootstrap /auth/callback
+    handle @api {
+        import backend-fastapi
+    }
+
+    # 2) sitemap.xml + sous-sitemaps → FastAPI (nouveau système Python)
+    @sitemap path /sitemap.xml /sitemaps* /sitemaps/*
+    handle @sitemap {
+        import backend-fastapi
+    }
+
+    # 3) Health check endpoint (utile pour monitoring)
+    @health path /health /healthz
+    handle @health {
+        import backend-fastapi
+    }
+
+    # 4) MCP (Model Context Protocol) endpoints → FastAPI
+    handle /mcp {
+        import backend-fastapi
+    }
+    handle /mcp/* {
+        import backend-fastapi
+    }
+    handle /mcp/oauth/* {
+        import backend-fastapi
+    }
+
+    # 5) .well-known endpoints (OAuth discovery) → FastAPI
+    @wellknown path /.well-known/* /.well-known/oauth-protected-resource /.well-known/oauth-authorization-server
+    handle @wellknown {
+        import backend-fastapi
+    }
+
+    # 6) OAuth endpoints for MCP (at root level per MCP spec)
+    handle /authorize {
+        import backend-fastapi
+    }
+    handle /token {
+        import backend-fastapi
+    }
+    handle /register {
+        import backend-fastapi
+    }
+
+    # 7) Tout le reste → SSR (blue/green frontend-ssr)
+    handle {
+        import frontend-ssr
+    }
+
+    encode gzip
+
+    # Staging => noindex
+    header {
+        X-Robots-Tag "noindex, nofollow"
+    }
+
+    # robots.txt qui bloque tout
+    @robots path /robots.txt
+    respond @robots 200 "User-agent: *\nDisallow: /"
+    header @robots {
+        Content-Type "text/plain; charset=utf-8"
+        Cache-Control "no-store"
+    }
+}

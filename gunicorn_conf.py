@@ -1,0 +1,9 @@
+bind = "0.0.0.0:8080"
+workers = 2           # ajuste selon CPU
+worker_class = "uvicorn.workers.UvicornWorker"
+graceful_timeout = 30
+timeout = 60
+keepalive = 5
+accesslog = "-"
+errorlog = "-"
+loglevel = "info"

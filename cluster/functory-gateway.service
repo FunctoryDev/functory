@@ -1,0 +1,15 @@
+# cluster_gateway/functory-gateway.service
+[Unit]
+Description=Functory Cluster Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/path/vers/ton/repo/cluster_gateway
+EnvironmentFile=/path/vers/ton/repo/cluster_gateway/.env
+ExecStart=/usr/bin/env uvicorn cluster_gateway:app --host 0.0.0.0 --port ${SK_GATEWAY_PORT} --workers 2
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

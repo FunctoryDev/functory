@@ -1,0 +1,110 @@
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: functory-api:latest
+    env_file:
+      - ./.env
+    environment:
+      # map propres (si ton core lit SETTINGS.*)
+      API_PREFIX: /api
+      SERVICE_NAME: "${SERVICE_NAME}"
+      CORS_ALLOW_ORIGINS: "${CORS_ALLOW_ORIGINS}"
+      JWT_SECRET: "${JWT_SECRET}"
+      OIDC_ENABLED: "${OIDC_ENABLED}"
+      OIDC_ISSUER: "${OIDC_ISSUER}"
+      OIDC_CLIENT_ID: "${OIDC_CLIENT_ID}"
+      OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET}"
+      OIDC_REDIRECT_URI: "${OIDC_REDIRECT_URI}"
+      WM_BASE_URL: "${WM_BASE_URL}"
+      WINDMILL_WORKSPACE: "${WINDMILL_WORKSPACE}"
+      WINDMILL_TOKEN: "${WINDMILL_TOKEN}"
+      S3_ENDPOINT_URL: "${S3_ENDPOINT_URL}"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY}"
+      S3_BUCKET: "${S3_BUCKET}"
+      DATABASE_URL: "${DATABASE_URL}"
+      TOKEN_RATE_PER_SECOND: "${TOKEN_RATE_PER_SECOND}"
+      DEFAULT_MONTHLY_SECONDS: "${DEFAULT_MONTHLY_SECONDS}"
+      POSTMARK_SERVER_TOKEN: "${POSTMARK_SERVER_TOKEN}"
+      WAITLIST_FROM_EMAIL:  "${WAITLIST_FROM_EMAIL}"
+      POSTMARK_MESSAGE_STREAM: "${POSTMARK_MESSAGE_STREAM:-outbound}"
+      # ===== Fallback SMTP (optionnel) =====
+      SMTP_HOST: "${SMTP_HOST}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_TLS:  "${SMTP_TLS:-1}"
+      SMTP_USER: "${SMTP_USER}"
+      SMTP_PASS: "${SMTP_PASS}"
+    volumes:
+      - app_data:/app/data   # pour SQLite et autres fichiers (frontend/static déjà dans l’image)
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - windmill
+      - minio
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      # Router principal: tout le host vers ce service (le middleware gère /api)
+      - traefik.http.routers.functory.rule=Host(`functory.dev`,`www.functory.dev`)
+      - traefik.http.routers.functory.entrypoints=websecure
+      - traefik.http.routers.functory.tls=true
+      - traefik.http.routers.functory.tls.certresolver=le
+      # Port interne du conteneur
+      - traefik.http.services.functory.loadbalancer.server.port=8080
+      - traefik.http.routers.functory.service=functory
+    networks:
+      - web
+      - default
+
+  # ====== Windmill (facultatif – si tu veux un conteneur de dev local) ======
+  windmill:
+    image: ghcr.io/windmill-labs/windmill:latest
+    environment:
+      # configure selon leur doc (token, DB, etc.)
+      - RUST_LOG=info
+    ports:
+      - "8000:8000"
+    # volumes / DB pour Windmill si nécessaire
+
+  # ====== MinIO (facultatif pour s3_api) ======
+  minio:
+    image: quay.io/minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: "${S3_ACCESS_KEY}"
+      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY}"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  # ====== Postgres (OPTIONNEL : prod) ======
+  # Décommente pour la prod et remplace DATABASE_URL dans .env :
+  # DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/functory
+  # postgres:
+  #   image: postgres:16
+  #   environment:
+  #     POSTGRES_USER: postgres
+  #     POSTGRES_PASSWORD: postgres
+  #     POSTGRES_DB: functory
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - pg_data:/var/lib/postgresql/data
+
+volumes:
+  app_data:
+  minio_data:
+  # pg_data:
+
+networks:
+  web:
+    external: true

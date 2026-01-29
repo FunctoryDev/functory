@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Functory Docs</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {50:'#e7f0ff',100:'#cfe1ff',200:'#a0c3ff',300:'#79a8ff',400:'#5a90f6',500:'#487be0',600:'#3e67bc',700:'#33559a',800:'#2a467d',900:'#213863'}
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  </style>
+</head>
+<body class="min-h-full bg-slate-950 text-slate-100 selection:bg-brand-300/30" data-spec="">
+  <!-- Header -->
+  <header class="sticky top-0 z-10 border-b border-slate-800/70 bg-slate-950/80 backdrop-blur">
+    <div class="mx-auto max-w-6xl px-4 h-14 flex items-center gap-3">
+      <div class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand-400/15 ring-1 ring-brand-400/30">
+        <span class="text-brand-300 font-black">FC</span>
+      </div>
+      <h1 id="pageTitle" class="text-lg font-bold">Docs</h1>
+
+      <!-- Navigation -->
+      <div id="docNav" class="ml-6 flex gap-3 text-sm"></div>
+
+      <div class="ml-auto flex items-center gap-2 text-xs">
+        <button id="reloadBtn" class="rounded-full border border-slate-800 px-2 py-1 text-slate-300 hover:border-brand-400/50 hover:text-brand-200 transition" style="display:none;">Reload</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="mx-auto max-w-6xl px-4 py-6">
+    <!-- For API: Endpoints summary -->
+    <section id="apiSummary" class="mt-6 hidden">
+      <h2 class="text-lg font-semibold">Endpoints</h2>
+      <div id="endpointList" class="mt-3 overflow-hidden rounded-xl border border-slate-800"></div>
+    </section>
+
+    <!-- Detailed content -->
+    <div id="docsRoot" class="mt-6 space-y-6"></div>
+
+    <footer class="mt-10 text-center text-sm text-slate-500">© Functory — Docs</footer>
+  </main>
+
+  <script>
+    // ===== utils =====
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => s == null ? "" : String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const code = (s) => `<code class="code">${esc(s)}</code>`;
+    const pp = (obj) => { try { return JSON.stringify(obj, null, 2) } catch { return String(obj) } };
+
+    function resolveSpecUrl() {
+      const url = new URL(window.location.href);
+      const q = url.searchParams.get("spec");
+      if (q) return q;
+      const ds = document.body.getAttribute("data-spec");
+      if (ds) return ds;
+      const path = url.pathname;
+      const guess = path.replace(/\.html?$/i, ".json");
+      if (guess !== path) return guess;
+      return "/static/functory-spec.json";
+    }
+
+    async function loadJson(u) {
+      const res = await fetch(u, { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load (" + res.status + ")");
+      const data = await res.json();
+      return { data, headers: res.headers };
+    }
+
+    // ===== render dispatcher =====
+    let SPEC_URL = resolveSpecUrl();
+    let SPEC_DATA = null;
+
+    async function boot() {
+      try {
+        const { data, headers } = await loadJson(SPEC_URL);
+        SPEC_DATA = data;
+        renderNav(data.nav);
+        if (data.documents && data.documents.length) {
+          renderDocument(data.documents[0]);
+        }
+      } catch (e) {
+        $("pageTitle").textContent = "Load error";
+        $("endpointList").innerHTML = `<div class="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-200 text-sm">Unable to load specification: ${esc(e.message)}</div>`;
+      }
+    }
+
+    function renderNav(nav) {
+      const wrap = $("docNav");
+      wrap.innerHTML = "";
+      nav.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "px-3 py-1 rounded-lg border border-slate-700 hover:border-brand-400/50 hover:text-brand-200 transition";
+        btn.textContent = item.label;
+        btn.onclick = () => {
+          const doc = SPEC_DATA.documents.find(d => d.id === item.id);
+          if (doc) renderDocument(doc);
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderDocument(doc) {
+      $("pageTitle").textContent = doc.title || SPEC_DATA.product;
+      $("endpointList").innerHTML = "";
+      $("docsRoot").innerHTML = "";
+
+      if (doc.kind === "api") {
+        $("apiSummary").classList.remove("hidden");
+        renderApi(doc);
+      } else {
+        $("apiSummary").classList.add("hidden");
+        renderSdk(doc);
+      }
+    }
+
+    // ===== API renderer =====
+    function renderApi(spec) {
+      const listWrap = $("endpointList");
+      listWrap.innerHTML = "";
+      if (Array.isArray(spec.endpoints) && spec.endpoints.length) {
+        const table = document.createElement("table");
+        table.className = "w-full text-sm";
+        table.innerHTML = `
+          <thead class="bg-slate-900/60 text-slate-300">
+            <tr>
+              <th class="px-3 py-2 text-left">Method</th>
+              <th class="px-3 py-2 text-left">Path</th>
+              <th class="px-3 py-2 text-left">Description</th>
+              <th class="px-3 py-2 text-left">Auth</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800"></tbody>
+        `;
+        const tb = table.querySelector("tbody");
+        spec.endpoints.forEach(ep => {
+          const tr = document.createElement("tr");
+          const m = (ep.method || "GET").toUpperCase();
+          const color = m === "GET" ? "sky" : m === "POST" ? "emerald" : "violet";
+          tr.innerHTML = `
+            <td class="px-3 py-2">
+              <span class="inline-flex items-center rounded-full border border-${color}-400/40 bg-${color}-400/10 px-2 py-0.5 text-xs font-bold text-${color}-300">${esc(m)}</span>
+            </td>
+            <td class="px-3 py-2"><a href="#${esc(ep.id || ep.path)}" class="underline decoration-dotted code">${esc(ep.path)}</a></td>
+            <td class="px-3 py-2 text-slate-300">${esc(ep.label || ep.description || "")}</td>
+            <td class="px-3 py-2 text-slate-300">${esc(ep.auth || "optional")}</td>
+          `;
+          tb.appendChild(tr);
+        });
+        listWrap.appendChild(table);
+      } else {
+        listWrap.innerHTML = `<div class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-slate-400 text-sm">No endpoints found.</div>`;
+      }
+
+      const root = $("docsRoot");
+      root.innerHTML = "";
+      (spec.endpoints || []).forEach(ep => root.appendChild(renderEndpoint(ep)));
+    }
+
+    function renderEndpoint(ep) {
+      const section = document.createElement("section");
+      section.className = "scroll-mt-24 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 shadow";
+      section.id = ep.id || ep.path;
+      const method = (ep.method || "GET").toUpperCase();
+      const color = method === "GET" ? "sky" : method === "POST" ? "emerald" : "violet";
+      section.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-lg font-semibold flex items-center gap-2">
+            <span class="inline-flex items-center rounded-full border border-${color}-400/40 bg-${color}-400/10 px-2 py-0.5 text-xs font-bold text-${color}-300">${esc(method)}</span>
+            <span class="code">${esc(ep.path)}</span>
+          </h3>
+          <span class="inline-flex items-center gap-2 rounded-full border border-slate-800 px-2 py-1 text-xs text-slate-300"><span>Auth</span><span class="code">${esc(ep.auth || "optional")}</span></span>
+        </div>
+      `;
+      if (ep.description) {
+        const p = document.createElement("p");
+        p.className = "mt-2 text-slate-300";
+        p.textContent = ep.description;
+        section.appendChild(p);
+      }
+      if (ep.note) {
+        const n = document.createElement("div");
+        n.className = "mt-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200";
+        n.innerHTML = `<b>Note:</b> ${esc(ep.note)}`;
+        section.appendChild(n);
+      }
+      const grid = document.createElement("div");
+      grid.className = "mt-4 grid gap-5 md:grid-cols-2";
+      const left = document.createElement("div");
+      const right = document.createElement("div");
+      if (Array.isArray(ep.path_params) && ep.path_params.length) left.appendChild(paramTable("Path parameters", ep.path_params));
+      if (Array.isArray(ep.query_params) && ep.query_params.length) left.appendChild(paramTable("Query parameters", ep.query_params));
+      if (ep.body && ep.body.example) left.appendChild(blockJson("Request body", ep.body.kind ? `(${ep.body.kind})` : "", ep.body.example));
+      if (ep.response_example) left.appendChild(blockJson("Response (example)", "", ep.response_example));
+      const metaList = [];
+      if (ep.label) metaList.push(`<li><b>Label:</b> ${esc(ep.label)}</li>`);
+      if (ep.tags && ep.tags.length) metaList.push(`<li><b>Tags:</b> ${ep.tags.map(esc).join(", ")}</li>`);
+      if (metaList.length) {
+        const meta = document.createElement("div");
+        meta.className = "rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs leading-5 text-slate-300";
+        meta.innerHTML = `<ul class="list-disc pl-4">${metaList.join("")}</ul>`;
+        right.appendChild(meta);
+      }
+      grid.appendChild(left);
+      grid.appendChild(right);
+      section.appendChild(grid);
+      return section;
+    }
+
+    // ===== SDK renderer =====
+    function renderSdk(doc) {
+      const root = $("docsRoot");
+      if (doc.intro) {
+        const p = document.createElement("p");
+        p.className = "text-slate-300";
+        p.textContent = doc.intro;
+        root.appendChild(p);
+      }
+      if (doc.install) root.appendChild(blockJson("Install", "", doc.install));
+      if (doc.quickstart) {
+        const div = document.createElement("div");
+        div.className = "mt-6";
+        div.innerHTML = `<h3 class="text-lg font-semibold">Quickstart</h3><p class="mt-2 text-slate-300">${esc(doc.quickstart.description)}</p>`;
+        const pre = document.createElement("pre");
+        pre.className = "mt-2 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs leading-5 text-slate-200";
+        pre.innerHTML = esc(doc.quickstart.code);
+        div.appendChild(pre);
+        root.appendChild(div);
+      }
+      if (Array.isArray(doc.methods)) {
+        const sec = document.createElement("section");
+        sec.className = "mt-6";
+        sec.innerHTML = `<h3 class="text-lg font-semibold">Methods</h3>`;
+        doc.methods.forEach(m => {
+          const card = document.createElement("div");
+          card.className = "mt-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4";
+          card.innerHTML = `<h4 class="font-semibold">${esc(m.name)}</h4><p class="mt-1 text-slate-300"><code>${esc(m.signature)}</code></p><p class="mt-2 text-slate-300">${esc(m.description)}</p>`;
+          if (m.params) {
+            card.appendChild(paramTable("Parameters", m.params.map(p => ({ name: p.name, type: p.type, required: false, description: p.desc }))));
+          }
+          if (m.returns) {
+            const r = document.createElement("p");
+            r.className = "mt-2 text-slate-400 text-sm";
+            r.innerHTML = `<b>Returns:</b> ${esc(m.returns)}`;
+            card.appendChild(r);
+          }
+          if (m.example_code) {
+            const ex = document.createElement("pre");
+            ex.className = "mt-2 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs leading-5 text-slate-200";
+            ex.innerHTML = esc(m.example_code);
+            card.appendChild(ex);
+          }
+          sec.appendChild(card);
+        });
+        root.appendChild(sec);
+      }
+      if (Array.isArray(doc.errors)) {
+        const sec = document.createElement("section");
+        sec.className = "mt-6";
+        sec.innerHTML = `<h3 class="text-lg font-semibold">Errors</h3>`;
+        doc.errors.forEach(e => {
+          const div = document.createElement("div");
+          div.className = "mt-2 rounded-lg border border-slate-800 bg-slate-950 p-3 text-sm";
+          div.innerHTML = `<b>${esc(e.name)}</b>: ${esc(e.description)}`;
+          sec.appendChild(div);
+        });
+        root.appendChild(sec);
+      }
+      if (Array.isArray(doc.faq)) {
+        const sec = document.createElement("section");
+        sec.className = "mt-6";
+        sec.innerHTML = `<h3 class="text-lg font-semibold">FAQ</h3>`;
+        doc.faq.forEach(f => {
+          const div = document.createElement("div");
+          div.className = "mt-2 border-b border-slate-800 pb-2";
+          div.innerHTML = `<p class="font-semibold">Q: ${esc(f.q)}</p><p class="text-slate-300">A: ${esc(f.a)}</p>`;
+          sec.appendChild(div);
+        });
+        root.appendChild(sec);
+      }
+    }
+
+    // ===== helpers =====
+    function paramTable(title, arr) {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = `<h4 class="text-sm font-semibold text-slate-200">${esc(title)}</h4>`;
+      const box = document.createElement("div");
+      box.className = "mt-2 overflow-hidden rounded-xl border border-slate-800 text-sm";
+      box.innerHTML = `
+        <table class="w-full">
+          <thead class="bg-slate-900/60 text-slate-300">
+            <tr>
+              <th class="px-3 py-2 text-left">Name</th>
+              <th class="px-3 py-2 text-left">Type</th>
+              <th class="px-3 py-2 text-left">Required</th>
+              <th class="px-3 py-2 text-left">Description</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            ${arr.map(p=>`
+              <tr>
+                <td class="px-3 py-2">${code(p.name)}</td>
+                <td class="px-3 py-2">${esc(p.type || "string")}${p.enum ? " (" + p.enum.map(esc).join("|") + ")" : ""}</td>
+                <td class="px-3 py-2">${p.required === false ? "no" : "yes"}</td>
+                <td class="px-3 py-2 text-slate-300">${esc(p.description || "")}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+      wrap.appendChild(box);
+      return wrap;
+    }
+
+    function blockJson(title, subtitle, value) {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = `<h4 class="text-sm font-semibold text-slate-200">${esc(title)} ${subtitle ? esc(subtitle) : ""}</h4>`;
+      const pre = document.createElement("pre");
+      pre.className = "mt-1 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs leading-5 text-slate-200";
+      pre.textContent = pp(value);
+      wrap.appendChild(pre);
+      return wrap;
+    }
+
+    $("reloadBtn").onclick = boot;
+    boot();
+  </script>
+</body>
+</html>

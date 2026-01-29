@@ -1,0 +1,25 @@
+version: "3.8"
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: prom-ext
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle            # permet /-/reload
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./data:/prometheus
+      - ./kube/kubeconfig:/etc/prom/kubeconfig:ro
+      # si ton kubeconfig référence des fichiers cert/clé relatifs :
+      - ./kube/ca.crt:/etc/prom/ca.crt:ro
+      - ./kube/client.crt:/etc/prom/client.crt:ro
+      - ./kube/client.key:/etc/prom/client.key:ro
+    environment:
+      # Ajuste ces deux hôtes/ports à ton infra (exemples)
+      GATEWAY_HOSTPORT: "gw.example.com:8787"
+      RAY_HEAD_HOSTPORT: "ray-head.example.com:443"

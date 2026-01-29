@@ -1,0 +1,505 @@
+name: Publish SDKs
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'          # Live release (v1.0.0)
+      - 'v*.*.*-beta.*'   # Testnet/beta release (v1.0.0-beta.1)
+
+env:
+  # Determine if this is a testnet (beta) or live release
+  IS_TESTNET: ${{ contains(github.ref, 'beta') }}
+
+jobs:
+  # =============================================================================
+  # PYTHON - PyPI
+  # =============================================================================
+  publish-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install build tools
+        run: pip install build twine
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version in setup
+        working-directory: sdks/python
+        run: |
+          sed -i "s/version=.*/version='${{ steps.version.outputs.VERSION }}',/" setup.py
+
+      - name: Build package
+        working-directory: sdks/python
+        run: python -m build
+
+      - name: Publish to PyPI (Live)
+        if: ${{ !contains(github.ref, 'beta') }}
+        working-directory: sdks/python
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+        run: twine upload dist/*
+
+      - name: Publish to TestPyPI (Testnet)
+        if: ${{ contains(github.ref, 'beta') }}
+        working-directory: sdks/python
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.TEST_PYPI_TOKEN }}
+        run: twine upload --repository testpypi dist/*
+
+  # =============================================================================
+  # TYPESCRIPT - npm
+  # =============================================================================
+  publish-typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version
+        working-directory: sdks/typescript
+        run: npm version ${{ steps.version.outputs.VERSION }} --no-git-tag-version
+
+      - name: Install dependencies
+        working-directory: sdks/typescript
+        run: npm ci
+
+      - name: Build
+        working-directory: sdks/typescript
+        run: npm run build
+
+      - name: Publish to npm (Live)
+        if: ${{ !contains(github.ref, 'beta') }}
+        working-directory: sdks/typescript
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
+
+      - name: Publish to npm (Testnet/Beta)
+        if: ${{ contains(github.ref, 'beta') }}
+        working-directory: sdks/typescript
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --tag beta
+
+  # =============================================================================
+  # RUST - crates.io
+  # =============================================================================
+  publish-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-action@stable
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version in Cargo.toml
+        working-directory: sdks/rust
+        run: |
+          sed -i "s/^version = .*/version = \"${{ steps.version.outputs.VERSION }}\"/" Cargo.toml
+
+      - name: Publish to crates.io
+        working-directory: sdks/rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+        run: cargo publish --allow-dirty
+
+  # =============================================================================
+  # GO - GitHub Release (no registry needed)
+  # =============================================================================
+  publish-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version in go module
+        working-directory: sdks/go
+        run: |
+          # Go uses git tags directly, just verify it builds
+          go build ./...
+          go test ./...
+
+      # Go packages are automatically available via:
+      # go get github.com/functory-dev/sdks/sdks/go@v1.0.0
+
+  # =============================================================================
+  # C# - NuGet
+  # =============================================================================
+  publish-csharp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Build and Pack
+        working-directory: sdks/csharp/FunctorySdk
+        run: |
+          dotnet restore
+          dotnet build -c Release -p:Version=${{ steps.version.outputs.VERSION }}
+          dotnet pack -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o ./nupkg
+
+      - name: Publish to NuGet (Live)
+        if: ${{ !contains(github.ref, 'beta') }}
+        working-directory: sdks/csharp/FunctorySdk
+        run: dotnet nuget push ./nupkg/*.nupkg -k ${{ secrets.NUGET_TOKEN }} -s https://api.nuget.org/v3/index.json
+
+      - name: Publish to NuGet (Testnet/Preview)
+        if: ${{ contains(github.ref, 'beta') }}
+        working-directory: sdks/csharp/FunctorySdk
+        run: dotnet nuget push ./nupkg/*.nupkg -k ${{ secrets.NUGET_TOKEN }} -s https://api.nuget.org/v3/index.json
+
+  # =============================================================================
+  # JAVA - Maven Central
+  # =============================================================================
+  publish-java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          server-id: ossrh
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version in pom.xml
+        working-directory: sdks/java
+        run: |
+          mvn versions:set -DnewVersion=${{ steps.version.outputs.VERSION }}
+
+      - name: Publish to Maven Central
+        working-directory: sdks/java
+        env:
+          MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn clean deploy -P release
+
+  # =============================================================================
+  # RUBY - RubyGems
+  # =============================================================================
+  publish-ruby:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version
+        working-directory: sdks/ruby
+        run: |
+          sed -i "s/spec.version.*/spec.version = '${{ steps.version.outputs.VERSION }}'/" functory_sdk.gemspec
+
+      - name: Build gem
+        working-directory: sdks/ruby
+        run: gem build functory_sdk.gemspec
+
+      - name: Publish to RubyGems
+        working-directory: sdks/ruby
+        env:
+          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_TOKEN }}
+        run: gem push functory_sdk-*.gem
+
+  # =============================================================================
+  # DART - pub.dev
+  # =============================================================================
+  publish-dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@v1
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version in pubspec.yaml
+        working-directory: sdks/dart
+        run: |
+          sed -i "s/^version:.*/version: ${{ steps.version.outputs.VERSION }}/" pubspec.yaml
+
+      - name: Setup pub credentials
+        run: |
+          mkdir -p ~/.config/dart
+          echo '${{ secrets.PUB_CREDENTIALS }}' > ~/.config/dart/pub-credentials.json
+
+      - name: Publish to pub.dev
+        working-directory: sdks/dart
+        run: dart pub publish --force
+
+  # =============================================================================
+  # ELIXIR - Hex.pm
+  # =============================================================================
+  publish-elixir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: '1.15'
+          otp-version: '26'
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version in mix.exs
+        working-directory: sdks/elixir
+        run: |
+          sed -i "s/@version \".*\"/@version \"${{ steps.version.outputs.VERSION }}\"/" mix.exs
+
+      - name: Install dependencies
+        working-directory: sdks/elixir
+        run: mix deps.get
+
+      - name: Publish to Hex.pm
+        working-directory: sdks/elixir
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: mix hex.publish --yes
+
+  # =============================================================================
+  # PHP - Packagist (via GitHub webhook - just tag)
+  # =============================================================================
+  publish-php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Validate composer.json
+        working-directory: sdks/php
+        run: composer validate
+
+      # Packagist auto-updates via GitHub webhook
+      # Just need to ensure the tag is pushed
+
+  # =============================================================================
+  # KOTLIN - Maven Central (same as Java)
+  # =============================================================================
+  publish-kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v2
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Update version
+        working-directory: sdks/kotlin
+        run: |
+          sed -i "s/version = .*/version = \"${{ steps.version.outputs.VERSION }}\"/" build.gradle.kts
+
+      - name: Publish to Maven Central
+        working-directory: sdks/kotlin
+        env:
+          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+          OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
+          SIGNING_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: ./gradlew publish
+
+  # =============================================================================
+  # SWIFT - GitHub Release (Swift Package Manager uses git tags)
+  # =============================================================================
+  publish-swift:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test Swift package
+        working-directory: sdks/swift
+        run: |
+          swift build
+          swift test
+
+      # Swift packages are automatically available via:
+      # .package(url: "https://github.com/functory-dev/sdks.git", from: "1.0.0")
+
+  # =============================================================================
+  # C++ - Header-only (GitHub Release)
+  # =============================================================================
+  publish-cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify C++ compiles
+        working-directory: sdks/cpp
+        run: |
+          # Just verify syntax - users include directly from GitHub
+          echo "C++ SDK is header-only, distributed via GitHub"
+
+      # Users can use:
+      # FetchContent or git submodule from github.com/functory-dev/sdks
+
+  # =============================================================================
+  # LUA - LuaRocks
+  # =============================================================================
+  publish-lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Lua
+        uses: leafo/gh-actions-lua@v10
+        with:
+          luaVersion: "5.4"
+
+      - name: Set up LuaRocks
+        uses: leafo/gh-actions-luarocks@v4
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Create rockspec
+        working-directory: sdks/lua
+        run: |
+          cat > functory-${{ steps.version.outputs.VERSION }}-1.rockspec << 'EOF'
+          package = "functory"
+          version = "${{ steps.version.outputs.VERSION }}-1"
+          source = {
+            url = "git://github.com/functory-dev/sdks.git",
+            tag = "v${{ steps.version.outputs.VERSION }}"
+          }
+          description = {
+            summary = "Functory SDK for Lua",
+            license = "MIT"
+          }
+          dependencies = {
+            "lua >= 5.1",
+            "luasocket",
+            "dkjson"
+          }
+          build = {
+            type = "builtin",
+            modules = {
+              functory = "functory.lua"
+            }
+          }
+          EOF
+
+      - name: Publish to LuaRocks
+        working-directory: sdks/lua
+        env:
+          LUAROCKS_API_KEY: ${{ secrets.LUAROCKS_API_KEY }}
+        run: luarocks upload functory-${{ steps.version.outputs.VERSION }}-1.rockspec --api-key=$LUAROCKS_API_KEY
+
+  # =============================================================================
+  # CREATE GITHUB RELEASE
+  # =============================================================================
+  create-release:
+    needs: [publish-python, publish-typescript, publish-rust, publish-go, publish-csharp, publish-ruby, publish-dart, publish-swift, publish-cpp, publish-php]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          name: "Functory SDKs v${{ steps.version.outputs.VERSION }}"
+          body: |
+            ## Functory SDKs v${{ steps.version.outputs.VERSION }}
+
+            ### Installation
+
+            **Python:** `pip install functory-sdk==${{ steps.version.outputs.VERSION }}`
+            **TypeScript:** `npm install @functory/sdk@${{ steps.version.outputs.VERSION }}`
+            **Rust:** `cargo add functory-sdk@${{ steps.version.outputs.VERSION }}`
+            **Go:** `go get github.com/functory-dev/sdks/sdks/go@v${{ steps.version.outputs.VERSION }}`
+            **C#:** `dotnet add package FunctorySdk --version ${{ steps.version.outputs.VERSION }}`
+            **Java:** Maven Central `dev.functory:functory-sdk:${{ steps.version.outputs.VERSION }}`
+            **Ruby:** `gem install functory_sdk -v ${{ steps.version.outputs.VERSION }}`
+            **Dart:** `dart pub add functory_sdk:${{ steps.version.outputs.VERSION }}`
+            **PHP:** `composer require functory/sdk:${{ steps.version.outputs.VERSION }}`
+            **Kotlin:** Maven Central `dev.functory:functory-sdk-kotlin:${{ steps.version.outputs.VERSION }}`
+            **Swift:** `.package(url: "https://github.com/functory-dev/sdks.git", from: "${{ steps.version.outputs.VERSION }}")`
+            **Elixir:** `{:functory_sdk, "~> ${{ steps.version.outputs.VERSION }}"}`
+            **Lua:** `luarocks install functory ${{ steps.version.outputs.VERSION }}`
+            **C++:** Header-only, include from this repo
+          draft: false
+          prerelease: ${{ contains(github.ref, 'beta') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

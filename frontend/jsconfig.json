@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "baseUrl": "src",
+    "paths": {
+      "@/*": ["*"],
+      "@editor/*": ["pages/editor/*"],
+      "@pages/*": ["pages/*"],
+      "@css/*": ["css/*"],
+      "@static/*": ["static/*"],
+      "@lib/*": ["lib/*"],
+      "@assets/*": ["assets/*"],
+      "@App": ["App.jsx"],
+      "@pyRunner": ["pyRunner.js"]
+    },
+    "checkJs": true
+  },
+  "include": ["src"]
+}

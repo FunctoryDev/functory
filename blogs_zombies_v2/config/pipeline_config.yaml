@@ -1,0 +1,212 @@
+# Pipeline configuration for blogs-zombies-v2
+# Controls scraping, classification, generation, validation, and publication
+
+# =============================================================================
+# SCRAPING CONFIGURATION
+# =============================================================================
+scraping:
+  enabled: true
+  interval_hours: 4  # Run every 4 hours
+  max_events_per_source: 30
+
+  # Individual source settings
+  sources:
+    hacker_news:
+      enabled: true
+      max_items: 30
+      min_score: 10  # Minimum upvotes
+
+    github_trending:
+      enabled: true
+      languages:
+        - python
+        - typescript
+        - go
+        - rust
+      max_repos_per_language: 10
+
+    github_releases:
+      enabled: true
+      watched_repos:
+        - openai/openai-python
+        - anthropics/anthropic-sdk-python
+        - langchain-ai/langchain
+        - tiangolo/fastapi
+        - pola-rs/polars
+        - astral-sh/ruff
+        - astral-sh/uv
+
+    product_hunt:
+      enabled: true
+      max_items: 20
+      categories:
+        - developer-tools
+        - artificial-intelligence
+        - productivity
+
+    reddit:
+      enabled: true
+      subreddits:
+        - Python
+        - django
+        - FastAPI
+        - MachineLearning
+        - LocalLLaMA
+        - SaaS
+        - startups
+        - indiehackers
+      max_posts_per_sub: 10
+      min_score: 50
+
+    stack_overflow:
+      enabled: true
+      tags:
+        - python
+        - django
+        - fastapi
+        - pandas
+        - openai
+        - langchain
+      max_questions: 20
+
+    rss_feeds:
+      enabled: true
+      feeds:
+        - url: "https://www.indiehackers.com/feed.xml"
+          name: "Indie Hackers"
+        - url: "https://dev.to/feed/tag/python"
+          name: "Dev.to Python"
+
+# =============================================================================
+# CLASSIFICATION CONFIGURATION
+# =============================================================================
+classification:
+  enabled: true
+  model: "claude-3-haiku-20240307"  # Claude Haiku for classification
+  min_relevance_score: 0.4  # Threshold for relevance
+  batch_size: 20  # Max classifications per batch
+
+  # Priority blogs (receive more articles)
+  priority_blogs:
+    - autopylab.com
+    - flowagentlab.com
+    - realworldpyhub.com
+
+# =============================================================================
+# GENERATION CONFIGURATION
+# =============================================================================
+generation:
+  enabled: true
+
+  # Models
+  outline_model: "claude-3-haiku-20240307"  # Haiku for outlines
+  content_model: "claude-sonnet-4-20250514"  # Sonnet for full content
+
+  # Word count targets
+  min_words: 800
+  target_words: 1200
+  max_words: 1500
+
+  # Content settings
+  include_faq: true
+  faq_count: 3  # 3-5 FAQ items
+  include_code_examples: true
+
+  # Daily limits
+  max_articles_per_day: 10
+
+# =============================================================================
+# VALIDATION CONFIGURATION
+# =============================================================================
+validation:
+  enabled: true
+
+  # Code testing (disabled for security by default)
+  run_code_tests: false
+  code_test_timeout_seconds: 30
+
+  # SEO validation
+  min_seo_score: 60  # 0-100
+
+  # Required checks
+  required_checks:
+    - content  # Basic content validation
+    - seo  # SEO score check
+    - structure  # HTML structure
+    - functory_cta  # Functory call-to-action
+    - links  # External link validation
+
+# =============================================================================
+# PUBLICATION CONFIGURATION
+# =============================================================================
+publication:
+  enabled: true
+  auto_publish: false  # Manual review by default
+
+  # Limits per blog
+  max_posts_per_day: 2
+  max_posts_per_week: 7
+  min_hours_between_posts: 4
+
+  # Preferred times (UTC hours)
+  preferred_hours:
+    - 9
+    - 14
+    - 18
+
+  # Preferred days (0=Monday, 6=Sunday)
+  preferred_days:
+    - 0  # Monday
+    - 1  # Tuesday
+    - 2  # Wednesday
+    - 3  # Thursday
+    - 4  # Friday
+
+  # Cross-posting (24 hours after main publication)
+  cross_posting:
+    enabled: false
+    platforms:
+      - dev_to
+    delay_hours: 24
+
+# =============================================================================
+# RATE LIMITS
+# =============================================================================
+rate_limits:
+  claude_haiku:
+    requests_per_minute: 50
+    requests_per_hour: 500
+    max_daily_cost_usd: 5
+
+  claude_sonnet:
+    requests_per_minute: 20
+    requests_per_hour: 200
+    max_daily_cost_usd: 20
+
+  total_claude:
+    max_daily_cost_usd: 25
+    max_monthly_cost_usd: 500
+
+  github_api:
+    requests_per_hour: 100
+
+  product_hunt:
+    requests_per_hour: 50
+
+  reddit:
+    requests_per_minute: 30
+
+# =============================================================================
+# LOGGING & MONITORING
+# =============================================================================
+logging:
+  level: INFO
+  file: logs/pipeline.log
+  max_file_size_mb: 10
+  backup_count: 5
+
+monitoring:
+  enabled: true
+  stats_update_interval_minutes: 15
+  alert_on_failure: true
+  alert_email: null  # Set in environment

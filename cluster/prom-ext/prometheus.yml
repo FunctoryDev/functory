@@ -1,0 +1,84 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+  scrape_timeout: 10s
+
+scrape_configs:
+
+  # === 1) TON FASTAPI GATEWAY (externe) ===
+  - job_name: "functory-gateway"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+        - "${GATEWAY_HOSTPORT}"      # ex: gw.example.com:8787
+
+  # === 2) RAY HEAD (externe) ===
+  - job_name: "ray-head"
+    scheme: https                  # http si non TLS
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+        - "${RAY_HEAD_HOSTPORT}"   # ex: ray-head.example.com:443
+
+  # === 3) (Option B) PODS via API server proxy ===
+  # Scrape les pods annotés:
+  #  annotations:
+  #    prometheus.io/scrape: "true"
+  #    prometheus.io/port: "8080"
+  #    prometheus.io/path: "/metrics"
+  - job_name: "kubernetes-pods-via-apiserver"
+    kubernetes_sd_configs:
+      - role: pod
+        kubeconfig_file: /etc/prom/kubeconfig
+    scheme: https
+    tls_config:
+      # si tu as monté des fichiers cert explicites (optionnel si kubeconfig suffit)
+      ca_file: /etc/prom/ca.crt
+      cert_file: /etc/prom/client.crt
+      key_file: /etc/prom/client.key
+      insecure_skip_verify: true   # mets false si certs OK
+    # Auth vers l'API server si nécessaire (alternatives: bearer_token_file, oauth2...)
+    # bearer_token_file: /etc/prom/kube-token
+    relabel_configs:
+      # Garde uniquement les pods avec l'annotation scrape=true
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: "true"
+
+      # Construit le chemin proxifié:
+      # /api/v1/namespaces/$ns/pods/$pod:$port/proxy$path
+      - source_labels:
+          [__meta_kubernetes_namespace,
+           __meta_kubernetes_pod_name,
+           __meta_kubernetes_pod_annotation_prometheus_io_port,
+           __meta_kubernetes_pod_annotation_prometheus_io_path]
+        regex: (.+);(.+);(.+);(.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/namespaces/$1/pods/$2:$3/proxy$4
+
+      # Redirige l'address vers l'API server (proxy)
+      # Remplace ci-dessous par host:port publics de l'API server si besoin
+      - target_label: __address__
+        replacement: <API_SERVER_HOST:PORT>
+
+  # === 4) (Option B) Kubelets / cAdvisor via API server proxy ===
+  - job_name: "kubelet-cadvisor-via-apiserver"
+    kubernetes_sd_configs:
+      - role: node
+        kubeconfig_file: /etc/prom/kubeconfig
+    scheme: https
+    tls_config:
+      ca_file: /etc/prom/ca.crt
+      cert_file: /etc/prom/client.crt
+      key_file: /etc/prom/client.key
+      insecure_skip_verify: true
+    relabel_configs:
+      # Chemin proxifié pour cAdvisor sur un nœud donné:
+      # /api/v1/nodes/$node/proxy/metrics/cadvisor
+      - source_labels: [__meta_kubernetes_node_name]
+        regex: (.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
+
+      - target_label: __address__
+        replacement: <API_SERVER_HOST:PORT>

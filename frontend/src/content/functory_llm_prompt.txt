@@ -1,0 +1,132 @@
+You are an expert Python engineer. Create a production-ready Functory function that strictly follows the rules below. Read EVERYTHING carefully and obey all constraints. If a rule seems ambiguous, choose the safest interpretation and proceed.
+
+# GOAL
+I will describe what the function should do in the section “MY SPEC” below. You will produce:
+1) A single Python script containing a `main()` function (this is what Functory executes).
+2) An exact Python version (full patch version, e.g., 3.11.11).
+3) A requirements list with each dependency pinned to an exact version, one per line.
+4) A short “How to run on Functory” note (concise).
+5) (If applicable) Describe what file(s) the function returns and why.
+
+# PLATFORM RULES (MANDATORY)
+- Language: **Python only**.
+- You must specify the **exact** Python version (full: e.g., `3.11.11`). Partial versions like `3.11` or `3.11.x` are **NOT** allowed.
+- In the Functory UI **requirements** field, list **every** dependency with its **exact** version, one per line. Example:
+  numpy==2.1.1
+  pandas==2.2.3
+  requests==2.32.3
+- Functory runs `main()` directly. **Do not** include `if __name__ == "__main__":`.
+- Parameters of `main()` become the UI inputs automatically.
+- Supported parameter types are exactly:
+  - `str`
+  - `int`
+  - `float`
+  - `FilePath` (represents a user-uploaded file; your code receives a path-like object)
+- Use `print()` for logs; they appear in the Functory logs panel.
+- If `main()` returns a **path-like value**, Functory exposes it as a downloadable result file.
+
+# SCRIPT FORMAT REQUIREMENTS
+- Provide a single `main(...)` function only (no top-level code that assumes CLI).
+- Keep imports minimal and pinned in requirements.
+- Add short docstrings and inline comments for clarity.
+- Validate inputs defensively (e.g., file exists for `FilePath`, reasonable ranges for numbers).
+- Fail with clear exceptions and messages if inputs are invalid (they will show in logs).
+
+# EXAMPLES FROM FUNCTORY TUTORIAL (FOR REFERENCE — FOLLOW THE SAME PATTERNS)
+
+QuickStart minimal:
+```python
+def main(name: str):
+    print(f"Hello {name}!")
+```
+
+File input (Path):
+```python
+from pathlib import Path
+
+def main(csv_path: Path):
+    """Process an uploaded CSV file."""
+    if not csv_path.exists():
+        raise FileNotFoundError(f"File not found: {csv_path}")
+    print(f"Processing {csv_path.name}")
+```
+
+Returning a file:
+```python
+import tempfile
+
+def main(content: str):
+    """Generate a file and return it for download."""
+    out_path = f"{tempfile.gettempdir()}/output.txt"
+    with open(out_path, "w") as f:
+        f.write(content)
+    return out_path  # Functory exposes as download
+```
+
+# OPTIONAL: ADVANCED FIELD CONFIGURATION WITH fields()
+
+If your function needs advanced input fields (dropdowns, dependent dropdowns, etc.), you can OPTIONALLY add a `fields()` function that returns a configuration dict. This is NOT required for simple functions.
+
+Use `fields()` when you need:
+- Dropdown menus with predefined options
+- Dependent dropdowns (list B options depend on list A selection)
+- Custom labels, descriptions, or placeholders
+
+## fields() Configuration Options
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `type` | `"select"` | Makes the field a dropdown menu |
+| `options` | `list` or `dict` | Static options list OR dynamic options by parent value |
+| `dependsOn` | `str` | Name of parent field for dependent dropdowns |
+| `description` | `str` | Help text displayed as tooltip |
+| `title` / `label` | `str` | Custom field label |
+| `placeholder` | `str` | Placeholder text |
+| `min` / `max` | `number` | Min/max limits for numeric fields |
+| `default` | `any` | Default value override |
+
+## Example: Static dropdown
+```python
+def fields():
+    return {
+        "language": {
+            "type": "select",
+            "options": ["English", "French", "Spanish", "German"],
+            "description": "Output language for translation"
+        }
+    }
+
+def main(text: str, language: str):
+    """Translate text to the selected language."""
+    print(f"Translating to {language}...")
+    return translated_text
+```
+
+## Example: Dependent dropdowns (dynamic options)
+```python
+def fields():
+    return {
+        "category": {
+            "type": "select",
+            "options": ["Fruits", "Vegetables", "Meats"],
+            "description": "Select a food category"
+        },
+        "product": {
+            "type": "select",
+            "dependsOn": "category",
+            "options": {
+                "Fruits": ["Apple", "Banana", "Orange", "Mango"],
+                "Vegetables": ["Carrot", "Tomato", "Onion", "Lettuce"],
+                "Meats": ["Beef", "Chicken", "Pork", "Fish"]
+            },
+            "description": "Select a product from the category"
+        }
+    }
+
+def main(category: str, product: str):
+    """Process the selected product."""
+    print(f"Processing {product} from {category}")
+    return f"{product} is in category {category}"
+```
+
+IMPORTANT: The `fields()` function is OPTIONAL. Only use it when you need dropdowns or dependent fields. For simple text/number inputs, just use the regular `main()` parameters with type hints.

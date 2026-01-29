@@ -1,0 +1,35 @@
+# requirements.txt
+
+# --- Web framework & server ---
+fastapi[all]               # Inclut Starlette, Pydantic, Uvicorn
+uvicorn[standard]==0.30.1  # Serveur ASGI avec hot-reload
+
+# --- Base de données ---
+SQLAlchemy[asyncio]==2.0.31
+aiosqlite==0.20.0          # Driver async pour SQLite (dev / tests)
+greenlet==3.0.3            # Nécessaire pour SQLAlchemy async
+
+# --- Sécurité & cryptographie ---
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# --- Utilitaires ---
+python-dotenv==1.0.1       # Chargement .env
+
+httpx==0.27.2
+
+requests==2.32.3 
+
+alembic==1.13.2
+
+bcrypt==3.2.2
+
+# --- AWS / S3 ---
+boto3==1.35.20
+minio==7.1.17            # SDK S3 compatible (MinIO)
+
+psycopg[binary]==3.2.*
+
+modal==1.2.1
+
+stripe==10.9.0

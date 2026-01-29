@@ -1,0 +1,433 @@
+<!-- sse-test.html -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>SSE Test — Vite</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; }
+    body { margin: 16px; background: #f7f8fb; color: #0f172a; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    fieldset { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; padding: 12px; margin: 0 0 12px; }
+    legend { padding: 0 6px; color: #334155; font-weight: 600; }
+    label { font-size: 12px; color: #334155; display: block; margin: 6px 0 4px; }
+    input[type="text"], textarea, select {
+      width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; color: #0f172a;
+    }
+    textarea { min-height: 140px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      appearance: none; border: 1px solid #cbd5e1; background: #fff; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 12px;
+    }
+    button.primary { background: #2563eb; color: white; border-color: #2563eb; }
+    button.danger { background: #ef4444; color: white; border-color: #ef4444; }
+    button[disabled] { opacity: 0.5; cursor: not-allowed; }
+    .meter { display: flex; gap: 12px; align-items: center; font-size: 12px; color: #334155; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .log {
+      border: 1px solid #e5e7eb; background: #0b1020; color: #d1e7ff; border-radius: 10px; padding: 10px; white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; height: 300px; overflow: auto;
+    }
+    .flex { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .tag { background: #eef2ff; color: #3730a3; padding: 2px 6px; border-radius: 6px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h1>SSE Test (Vite dev)</h1>
+
+  <fieldset>
+    <legend>Endpoint</legend>
+    <div class="row">
+      <div>
+        <label>Chemin (via même origine / Vite) — ex: <span class="mono">/gateway/submit?stream=true</span></label>
+        <input id="pathSame" type="text" value="/gateway/submit?stream=true" />
+      </div>
+      <div>
+        <label>URL directe backend — ex: <span class="mono">http://localhost:8000/gateway/submit?stream=true</span></label>
+        <input id="urlDirect" type="text" value="http://localhost:8000/gateway/submit?stream=true" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <div>
+        <label>Header X-API-Key (optionnel)</label>
+        <input id="apiKey" type="text" value="d1fedb48.l6z24XEUsys7BEfLYukZF1YMzWH6zEaPMYJG5_0eoWQ" placeholder="clé API si nécessaire" />
+      </div>
+      <div>
+        <label>Accept</label>
+        <select id="accept">
+          <option value="text/event-stream" selected>text/event-stream</option>
+          <option value="application/json">application/json</option>
+        </select>
+      </div>
+    </div>
+
+    <label style="margin-top:12px;">Corps JSON (POST). Exemple minimal pour /gateway/submit (main mode)</label>
+    <textarea id="body">
+{
+  "code": "def main():\n  import sys, time\n  print('start')\n  for i in range(10):\n    print(f'line {i}', flush=True)\n    time.sleep(0.2)\n  print('{\"_sk_func_return\":\"ok\"}')\n",
+  "entrypoint": "main.py",
+  "publish_mode": "explicit+sqsh",
+  "force_publish": false,
+  "only_main": true,
+  "main_args": [],
+  "main_kwargs": {},
+  "pyver": "3.12.6",
+  "reqs": ""
+}
+    </textarea>
+
+    <div class="flex" style="margin-top:12px;">
+      <span>Transport:</span>
+      <label><input type="radio" name="t" value="fetch" checked /> fetch(stream)</label>
+      <label><input type="radio" name="t" value="xhr" /> XHR(onprogress)</label>
+      <label title="GET uniquement"><input type="radio" name="t" value="es" /> EventSource (GET)</label>
+      <span class="tag">Ajoute un cache-buster auto</span>
+    </div>
+
+    <div class="btns" style="margin-top:12px;">
+      <button id="startSame" class="primary">Démarrer (via même origine / Vite)</button>
+      <button id="startDirect" class="primary">Démarrer (direct backend)</button>
+      <button id="abort" class="danger" disabled>Abandonner</button>
+      <button id="clear">Effacer logs</button>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Mesures</legend>
+    <div class="meter">
+      <div>1er octet: <span id="tfb" class="mono">–</span></div>
+      <div>Évènements: <span id="cnt" class="mono">0</span></div>
+      <div>Dernier delta: <span id="delta" class="mono">–</span></div>
+      <div>Moyenne: <span id="avg" class="mono">–</span></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Flux</legend>
+    <div id="out" class="log"></div>
+  </fieldset>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const $$ = (name) => Array.from(document.querySelectorAll(name));
+
+  const pathSame = $('pathSame');
+  const urlDirect = $('urlDirect');
+  const apiKey = $('apiKey');
+  const accept = $('accept');
+  const bodyEl = $('body');
+
+  const tfb = $('tfb');
+  const cnt = $('cnt');
+  const delta = $('delta');
+  const avg = $('avg');
+  const out = $('out');
+
+  const startSame = $('startSame');
+  const startDirect = $('startDirect');
+  const abortBtn = $('abort');
+  const clearBtn = $('clear');
+
+  
+
+  let state = {
+    startedAt: 0,
+    firstByteAt: 0,
+    lastEvtAt: 0,
+    count: 0,
+    aborted: false,
+    controller: null,
+    xhr: null,
+    es: null
+  };
+
+  const resetState = () => {
+    if (state.controller) try { state.controller.abort(); } catch {}
+    if (state.xhr) try { state.xhr.abort(); } catch {}
+    if (state.es) try { state.es.close(); } catch {}
+    state = { startedAt: 0, firstByteAt: 0, lastEvtAt: 0, count: 0, aborted: false, controller: null, xhr: null, es: null };
+    abortBtn.disabled = true;
+    tfb.textContent = '–'; cnt.textContent = '0'; delta.textContent = '–'; avg.textContent = '–';
+  };
+
+  const log = (msg) => {
+    const t = new Date().toISOString().split('T')[1].replace('Z','');
+    out.textContent += `[${t}] ${msg}\n`;
+    out.scrollTop = out.scrollHeight;
+  };
+
+  const buster = (u) =>
+   u + (u.includes('?') ? '&' : '?') +
+   'x-buster=' + Date.now() + '&x-accel-buffering=off&no_buffering=1';
+
+  function parseSSEFrames(buffer) {
+    // Retourne un tableau d'objets {type,data,raw}
+    const frames = [];
+    let idx;
+    while ((idx = buffer.indexOf('\n\n')) !== -1) {
+      const frame = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const lines = frame.split(/\r?\n/);
+      const dataLines = [];
+      for (const ln of lines) {
+        if (!ln || ln.startsWith(':')) continue;
+        if (ln.startsWith('data:')) dataLines.push(ln.slice(5).trimStart());
+      }
+      if (dataLines.length) {
+        frames.push({ type: 'data', data: dataLines.join('\n'), raw: frame });
+      } else {
+        frames.push({ type: 'other', raw: frame });
+      }
+    }
+    return { frames, rest: buffer };
+  }
+
+  function onFirstByte() {
+    if (!state.firstByteAt) {
+      state.firstByteAt = performance.now();
+      const ms = Math.round(state.firstByteAt - state.startedAt);
+      tfb.textContent = ms + ' ms';
+    }
+  }
+
+  function onEvent(dataText) {
+    const now = performance.now();
+    const d = state.lastEvtAt ? Math.round(now - state.lastEvtAt) : 0;
+    state.lastEvtAt = now;
+    state.count += 1;
+
+    cnt.textContent = String(state.count);
+    delta.textContent = state.count > 1 ? d + ' ms' : '0 ms';
+    const mean = Math.round((now - state.firstByteAt) / Math.max(1, (state.count - 1)));
+    avg.textContent = state.count > 1 ? (mean + ' ms/evt') : '–';
+
+    log(dataText);
+  }
+
+  async function startFetch(url) {
+    resetState();
+    state.startedAt = performance.now();
+    abortBtn.disabled = false;
+
+    const ctrl = new AbortController();
+    state.controller = ctrl;
+
+    const headers = {
+      'Accept': accept.value || 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      'Pragma': 'no-cache',
+      'Content-Type': 'application/json'
+    };
+    const k = apiKey.value.trim();
+    if (k) headers['X-API-Key'] = k;
+
+    log(`→ fetch POST ${url}`);
+    const resp = await fetch(buster(url), {
+      method: 'POST',
+      headers,
+      cache: 'no-store',
+      body: bodyEl.value,
+      signal: ctrl.signal,
+    });
+
+    if (!resp.ok) {
+      const t = await resp.text().catch(()=> '');
+      log(`HTTP ${resp.status}: ${t}`);
+      abortBtn.disabled = true;
+      return;
+    }
+    if (!resp.body) {
+      log('Pas de body (ReadableStream) — le serveur ne stream pas ?');
+      abortBtn.disabled = true;
+      return;
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    let gotAny = false;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      if (!gotAny) { gotAny = true; onFirstByte(); }
+      buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      const { frames, rest } = parseSSEFrames(buf);
+      buf = rest;
+      for (const f of frames) {
+        if (f.type === 'data') {
+          // on tente JSON, sinon texte
+          try {
+            const payload = JSON.parse(f.data);
+            const typ = payload?.type;
+            if (typ === 'event') {
+              onEvent(typeof payload.data === 'string' ? payload.data : JSON.stringify(payload.data));
+            } else if (typ === 'final') {
+              onEvent('[final] ' + JSON.stringify(payload.data));
+            } else {
+              onEvent(f.data);
+            }
+          } catch {
+            onEvent(f.data);
+          }
+        }
+      }
+    }
+    abortBtn.disabled = true;
+    log('✔️ Fin du stream (fetch).');
+  }
+
+  function startXHR(url) {
+    resetState();
+    state.startedAt = performance.now();
+    abortBtn.disabled = false;
+
+    const xhr = new XMLHttpRequest();
+    state.xhr = xhr;
+    xhr.open('POST', buster(url), true);
+    xhr.setRequestHeader('Accept', accept.value || 'text/event-stream');
+    xhr.setRequestHeader('Cache-Control', 'no-cache');
+    xhr.setRequestHeader('Pragma', 'no-cache');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    const k = apiKey.value.trim();
+    if (k) xhr.setRequestHeader('X-API-Key', k);
+
+    log(`→ XHR POST ${url}`);
+
+    let lastLen = 0;
+    let buf = '';
+
+    xhr.onprogress = () => {
+      if (!state.firstByteAt) onFirstByte();
+      const text = xhr.responseText || '';
+      if (text.length > lastLen) {
+        const chunk = text.slice(lastLen);
+        lastLen = text.length;
+        buf += chunk.replace(/\r\n/g, '\n');
+        const parsed = parseSSEFrames(buf);
+        buf = parsed.rest;
+        for (const f of parsed.frames) {
+          if (f.type === 'data') {
+            try {
+              const payload = JSON.parse(f.data);
+              const typ = payload?.type;
+              if (typ === 'event') {
+                onEvent(typeof payload.data === 'string' ? payload.data : JSON.stringify(payload.data));
+              } else if (typ === 'final') {
+                onEvent('[final] ' + JSON.stringify(payload.data));
+              } else {
+                onEvent(f.data);
+              }
+            } catch {
+              onEvent(f.data);
+            }
+          }
+        }
+      }
+    };
+
+    xhr.onload = () => {
+      // traiter le reliquat
+      const text = xhr.responseText || '';
+      if (text.length > lastLen) {
+        const chunk = text.slice(lastLen);
+        buf += chunk.replace(/\r\n/g, '\n');
+        const parsed = parseSSEFrames(buf);
+        buf = parsed.rest;
+        for (const f of parsed.frames) {
+          if (f.type === 'data') onEvent(f.data);
+        }
+      }
+      abortBtn.disabled = true;
+      log('✔️ Fin du stream (XHR).');
+    };
+
+    xhr.onerror = () => {
+      abortBtn.disabled = true;
+      log('❌ XHR error.');
+    };
+    xhr.onabort = () => {
+      abortBtn.disabled = true;
+      log('⏹️ XHR aborted.');
+    };
+
+    try { xhr.send(bodyEl.value); } catch (e) {
+      abortBtn.disabled = true;
+      log('❌ send() error: ' + (e && e.message || e));
+    }
+  }
+
+  function startEventSource(url) {
+    resetState();
+    state.startedAt = performance.now();
+    abortBtn.disabled = false;
+
+    // EventSource = GET uniquement; pas d’en-têtes customifiés ni body.
+    log(`→ EventSource GET ${url}`);
+    const es = new EventSource(buster(url), { withCredentials: false });
+    state.es = es;
+
+    const firstTimer = setTimeout(() => {
+      if (!state.firstByteAt) log('⚠️ Toujours pas de 1er octet… (buffering côté proxy/serveur ?)'); 
+    }, 1200);
+
+    es.onopen = () => { onFirstByte(); clearTimeout(firstTimer); };
+    es.onmessage = (ev) => { onEvent(ev.data || ''); };
+    es.onerror = (e) => {
+      clearTimeout(firstTimer);
+      log('❌ ES error / ended.');
+      abortBtn.disabled = true;
+      try { es.close(); } catch {}
+    };
+  }
+
+  function selectedTransport() {
+    const r = $$('input[name="t"]');
+    const x = r.find(el => el.checked);
+    return x ? x.value : 'fetch';
+  }
+
+  startSame.onclick = () => {
+    const t = selectedTransport();
+    const url = pathSame.value.trim();
+    if (!url.startsWith('/')) {
+      log('ℹ️ Le chemin même-origine doit commencer par "/".');
+      return;
+    }
+    if (t === 'fetch') startFetch(url);
+    else if (t === 'xhr') startXHR(url);
+    else startEventSource(url);
+  };
+
+  startDirect.onclick = () => {
+    const t = selectedTransport();
+    const url = urlDirect.value.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      log('ℹ️ Fournis une URL absolue backend (http://localhost:8000/...).');
+      return;
+    }
+    if (t === 'fetch') startFetch(url);
+    else if (t === 'xhr') startXHR(url);
+    else startEventSource(url);
+  };
+
+  abortBtn.onclick = () => {
+    if (state.controller) try { state.controller.abort(); } catch {}
+    if (state.xhr) try { state.xhr.abort(); } catch {}
+    if (state.es) try { state.es.close(); } catch {}
+    abortBtn.disabled = true;
+    log('⏹️ Aborted by user.');
+  };
+
+  clearBtn.onclick = () => { out.textContent = ''; };
+
+})();
+</script>
+</body>
+</html>

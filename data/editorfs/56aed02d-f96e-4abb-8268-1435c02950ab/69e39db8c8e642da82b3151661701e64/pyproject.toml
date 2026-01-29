@@ -1,0 +1,5 @@
+[project]
+requires-python = "==3.13.6"
+dependencies = [
+  "numpy==2.3.3"
+]

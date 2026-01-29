@@ -1,0 +1,347 @@
+# Master registry of all blogs
+# Each blog has unique editorial voice, target audience, and content formats
+
+blogs:
+  - domain: autopylab.com
+    title: "AutoPyLab"
+    tagline: "Real-world Python automation that actually works"
+    topic: "Python Automation"
+    language: "en"
+    status: active  # pending_setup, active, paused, archived
+
+    # Editorial profile
+    target_audience: "Python developers tired of repetitive tasks"
+    tone: "pedagogical, practical, step-by-step"
+    description: "Turn real-world automation problems into working Python scripts"
+    content_guidelines:
+      - "Start from a real problem, not abstract concepts"
+      - "Show the 'before' (manual process) and 'after' (automated)"
+      - "Code must be copy-paste ready"
+      - "Include error handling and edge cases"
+
+    # Content strategy
+    sources_inspiration:
+      - "GitHub issues tagged 'automation'"
+      - "Reddit r/Python automation questions"
+      - "Stack Overflow Python scripting questions"
+
+    article_formats:
+      - name: "Bug of the Week"
+        description: "Start from real GitHub issue, show how automation solves it"
+      - name: "API Change Reaction"
+        description: "New API version dropped, here's how to migrate your scripts"
+      - name: "From Idea to Script"
+        description: "Someone tweets a manual workflow, we automate it"
+
+    cta_standard: "Deploy this script as a Functory function for serverless execution"
+
+    # Statistics
+    posts_count: 0
+    last_publish: null
+
+  - domain: flowagentlab.com
+    title: "FlowAgentLab"
+    tagline: "AI Workflows & Agent implementations that work"
+    topic: "AI Workflows & Agents"
+    language: "en"
+    status: active
+
+    target_audience: "AI engineers building production agents"
+    tone: "technical, cutting-edge, experimental"
+    description: "Model releases translated into working agent implementations"
+    content_guidelines:
+      - "Focus on practical agent architectures"
+      - "Compare different model capabilities"
+      - "Include tool-calling examples"
+      - "Show error recovery patterns"
+
+    sources_inspiration:
+      - "OpenAI, Anthropic, Google AI announcements"
+      - "LangChain, LlamaIndex releases"
+      - "Reddit r/LocalLLaMA"
+      - "Hacker News AI posts"
+
+    article_formats:
+      - name: "New Model, New Workflow"
+        description: "Claude 4 just dropped - here's an agent that uses its new features"
+      - name: "Agent Architecture Deep Dive"
+        description: "Breaking down a complex agent into composable parts"
+      - name: "Tool Integration Guide"
+        description: "Connect your agent to external APIs and services"
+
+    cta_standard: "Deploy your agent as a Functory function with built-in tool calling"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: pipedashlab.com
+    title: "PipeDashLab"
+    tagline: "Data pipelines and dashboards for the real world"
+    topic: "Data Pipelines & Dashboards"
+    language: "en"
+    status: active
+
+    target_audience: "Data engineers and analysts"
+    tone: "practical, data-focused, visual"
+    description: "API changes translated into ETL jobs and dashboards"
+    content_guidelines:
+      - "Show data transformation step by step"
+      - "Include schema examples"
+      - "Visualize the pipeline flow"
+      - "Handle data quality issues"
+
+    sources_inspiration:
+      - "New API releases from data platforms"
+      - "Reddit r/dataengineering"
+      - "Polars, DuckDB releases"
+
+    article_formats:
+      - name: "API to Dashboard"
+        description: "New API endpoint? Here's a dashboard in 30 minutes"
+      - name: "ETL Pattern"
+        description: "Extract, transform, load - the right way"
+      - name: "Data Quality Check"
+        description: "Catch bad data before it ruins your reports"
+
+    cta_standard: "Schedule your pipeline as a Functory function with cron triggers"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: weekendsaaslab.com
+    title: "WeekendSaaSLab"
+    tagline: "Build micro-SaaS products in a weekend"
+    topic: "Micro-SaaS Blueprints"
+    language: "en"
+    status: active
+
+    target_audience: "Indie hackers and solopreneurs"
+    tone: "inspiring, practical, bootstrap-focused"
+    description: "SaaS launches translated into minimal architectures"
+    content_guidelines:
+      - "Focus on MVP features only"
+      - "Show payment integration"
+      - "Include user authentication"
+      - "Keep infrastructure costs low"
+
+    sources_inspiration:
+      - "Product Hunt launches"
+      - "Indie Hackers posts"
+      - "Reddit r/SaaS, r/startups"
+
+    article_formats:
+      - name: "Clone This SaaS"
+        description: "Popular SaaS X made $1M - here's the architecture"
+      - name: "Weekend MVP"
+        description: "Build a working SaaS in 48 hours"
+      - name: "Pricing Page Blueprint"
+        description: "How to structure your SaaS pricing"
+
+    cta_standard: "Host your backend logic on Functory - pay only for what you use"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: simplelessops.com
+    title: "SimpleLessOps"
+    tagline: "Serverless without the complexity"
+    topic: "Minimalist Serverless"
+    language: "en"
+    status: active
+
+    target_audience: "Developers frustrated with cloud complexity"
+    tone: "minimalist, pragmatic, cost-conscious"
+    description: "AWS bills translated into simpler patterns"
+    content_guidelines:
+      - "Compare complex vs simple approaches"
+      - "Show actual cost savings"
+      - "Avoid vendor lock-in"
+      - "Keep configurations minimal"
+
+    sources_inspiration:
+      - "AWS, GCP, Azure announcements"
+      - "Hacker News serverless discussions"
+      - "Reddit r/serverless"
+
+    article_formats:
+      - name: "Before/After"
+        description: "Your $500/month AWS bill could be $50 - here's how"
+      - name: "Migration Guide"
+        description: "Move from X to Y in an afternoon"
+      - name: "Pattern Comparison"
+        description: "Lambda vs EC2 vs Functory for your use case"
+
+    cta_standard: "Functory: serverless without the YAML nightmare"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: mediatoolsmith.com
+    title: "MediaToolSmith"
+    tagline: "Build media processing tools that work"
+    topic: "Media Processing"
+    language: "en"
+    status: active
+
+    target_audience: "Developers building media applications"
+    tone: "creative, technical, visual"
+    description: "Viral effects translated into Python implementations"
+    content_guidelines:
+      - "Show visual before/after examples"
+      - "Explain the algorithm simply"
+      - "Handle edge cases (formats, sizes)"
+      - "Optimize for performance"
+
+    sources_inspiration:
+      - "TikTok/Instagram trending effects"
+      - "FFmpeg releases"
+      - "Pillow, OpenCV updates"
+
+    article_formats:
+      - name: "Recreate This Effect"
+        description: "Viral TikTok effect? Here's the Python code"
+      - name: "Format Converter"
+        description: "Convert X to Y reliably"
+      - name: "Batch Processing"
+        description: "Process 1000 images without crashing"
+
+    cta_standard: "Run media processing at scale with Functory functions"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: quantbacklab.com
+    title: "QuantBackLab"
+    tagline: "Quantitative finance made accessible"
+    topic: "Quantitative Finance & Backtesting"
+    language: "en"
+    status: active
+
+    target_audience: "Algorithmic traders and finance enthusiasts"
+    tone: "analytical, data-driven, cautious"
+    description: "Market events translated into trading strategies"
+    content_guidelines:
+      - "Always include backtesting results"
+      - "Show risk metrics (Sharpe, drawdown)"
+      - "Warn about overfitting"
+      - "Use real market data"
+
+    sources_inspiration:
+      - "Market news and events"
+      - "Reddit r/algotrading"
+      - "Quantitative finance papers"
+
+    article_formats:
+      - name: "Event Reaction Strategy"
+        description: "Fed announced rates - here's a backtest"
+      - name: "Indicator Deep Dive"
+        description: "Does this indicator actually work?"
+      - name: "Portfolio Optimization"
+        description: "Build a balanced portfolio with Python"
+
+    cta_standard: "Run your backtests and signals on Functory for scheduled execution"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: growthautolab.com
+    title: "GrowthAutoLab"
+    tagline: "Marketing automation without the enterprise pricing"
+    topic: "Marketing & Growth Automation"
+    language: "en"
+    status: active
+
+    target_audience: "Growth hackers and marketers who code"
+    tone: "results-driven, scrappy, growth-minded"
+    description: "API changes translated into marketing automations"
+    content_guidelines:
+      - "Focus on measurable outcomes"
+      - "Show integration with common tools"
+      - "Include A/B testing approaches"
+      - "Respect rate limits and ToS"
+
+    sources_inspiration:
+      - "Marketing platform API updates"
+      - "Product Hunt marketing tools"
+      - "Indie Hackers growth discussions"
+
+    article_formats:
+      - name: "Automation Recipe"
+        description: "Automate X to save 10 hours/week"
+      - name: "Integration Guide"
+        description: "Connect tool A to tool B"
+      - name: "Growth Hack Breakdown"
+        description: "How company X grew using automation"
+
+    cta_standard: "Schedule your marketing automations on Functory"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: realworldpyhub.com
+    title: "RealWorldPyHub"
+    tagline: "Learn Python through real projects"
+    topic: "Python Learning Through Projects"
+    language: "en"
+    status: active
+
+    target_audience: "Intermediate Python developers leveling up"
+    tone: "educational, encouraging, project-based"
+    description: "Stack Overflow questions translated into real projects"
+    content_guidelines:
+      - "Start from a question/problem"
+      - "Build up complexity gradually"
+      - "Explain the 'why' not just 'how'"
+      - "Include exercises for the reader"
+
+    sources_inspiration:
+      - "Stack Overflow popular Python questions"
+      - "Reddit r/learnpython"
+      - "Python documentation updates"
+
+    article_formats:
+      - name: "Question to Project"
+        description: "Someone asked X on Stack Overflow - let's build it properly"
+      - name: "Library Spotlight"
+        description: "New library Y - here's how to use it"
+      - name: "Concept in Practice"
+        description: "You know decorators in theory - here's them in action"
+
+    cta_standard: "Deploy your learning project as a Functory function"
+
+    posts_count: 0
+    last_publish: null
+
+  - domain: agenttoolfoundry.com
+    title: "AgentToolFoundry"
+    tagline: "Build better tools for AI agents"
+    topic: "AI Agents & Tool Integrations"
+    language: "en"
+    status: active
+
+    target_audience: "AI developers building agent tools"
+    tone: "systematic, tool-focused, integration-minded"
+    description: "Agent bugs translated into better tool designs"
+    content_guidelines:
+      - "Focus on tool interface design"
+      - "Show error handling for agents"
+      - "Include structured outputs"
+      - "Test with multiple models"
+
+    sources_inspiration:
+      - "LangChain tools issues"
+      - "OpenAI function calling updates"
+      - "Agent framework discussions"
+
+    article_formats:
+      - name: "Tool Fix"
+        description: "This agent tool fails silently - here's the fix"
+      - name: "Tool Design Pattern"
+        description: "Build robust tools with this pattern"
+      - name: "Multi-Agent Integration"
+        description: "Connect multiple agents through tools"
+
+    cta_standard: "Deploy your agent tools as Functory functions with built-in schemas"
+
+    posts_count: 0
+    last_publish: null

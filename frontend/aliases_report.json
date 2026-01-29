@@ -1,0 +1,105 @@
+{
+  "src_root": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src",
+  "scope_dirs": [
+    "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/pages/editor"
+  ],
+  "scope_files": [
+    "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/pages/EditorPage.jsx"
+  ],
+  "aliases_suggested": {
+    "@": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src",
+    "@editor": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/pages/editor",
+    "@pages": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/pages",
+    "@css": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/css",
+    "@static": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/static",
+    "@lib": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/lib",
+    "@assets": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/assets",
+    "@App": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/App.jsx",
+    "@pyRunner": "/Users/adrienaubourg/Desktop/Programmation/Functory/frontend/src/pyRunner.js"
+  },
+  "files_scanned_in_scope": 13,
+  "files_changed": 5,
+  "total_replacements": 14,
+  "changes": {
+    "src/pages/EditorPage.jsx": [
+      [
+        "./editor/CodeEditor",
+        "@editor/CodeEditor",
+        1
+      ],
+      [
+        "./editor/RunOutput",
+        "@editor/RunOutput",
+        1
+      ],
+      [
+        "../App",
+        "@App",
+        1
+      ],
+      [
+        "./editor/dndEntries",
+        "@editor/dndEntries",
+        1
+      ],
+      [
+        "./editor/fileUtils",
+        "@editor/fileUtils",
+        1
+      ],
+      [
+        "./editor/TabsBar",
+        "@editor/TabsBar",
+        1
+      ],
+      [
+        "./editor/FileTree",
+        "@editor/FileTree",
+        1
+      ],
+      [
+        "../pyRunner",
+        "@pyRunner",
+        1
+      ],
+      [
+        "./editor/projects/projectStore",
+        "@editor/projects/projectStore",
+        1
+      ]
+    ],
+    "src/pages/editor/FileLists.jsx": [
+      [
+        "./fileUtils",
+        "@editor/fileUtils",
+        1
+      ]
+    ],
+    "src/pages/editor/FileTree.jsx": [
+      [
+        "./NameModal",
+        "@editor/NameModal",
+        1
+      ],
+      [
+        "./ConfirmModal",
+        "@editor/ConfirmModal",
+        1
+      ]
+    ],
+    "src/pages/editor/NewFilePanel.jsx": [
+      [
+        "./fileUtils",
+        "@editor/fileUtils",
+        1
+      ]
+    ],
+    "src/pages/editor/projects/projectStore.js": [
+      [
+        "../fileUtils",
+        "@editor/fileUtils",
+        1
+      ]
+    ]
+  }
+}

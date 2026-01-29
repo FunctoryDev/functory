@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""
+ZB - Blogs Zombies V2 CLI
+Local-first command line interface for managing the blog automation system.
+"""
+
+import argparse
+import asyncio
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+# Add backend to path
+sys.path.insert(0, str(Path(__file__).parent / "backend"))
+
+
+def get_project_root():
+    return Path(__file__).parent
+
+
+def load_env():
+    """Load environment variables from .env file."""
+    env_file = get_project_root() / "config" / ".env"
+    if env_file.exists():
+        with open(env_file) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, value = line.split("=", 1)
+                    os.environ.setdefault(key.strip(), value.strip())
+
+
+# Commands
+
+def cmd_init(args):
+    """Initialize the database."""
+    from backend.models import init_db
+    init_db()
+    print("Database initialized successfully.")
+
+
+def cmd_run(args):
+    """Run the full pipeline."""
+    from backend.pipeline import run_pipeline
+
+    print(f"Running pipeline (max {args.max_articles} articles, auto_publish={args.publish})...")
+
+    stats = asyncio.run(run_pipeline(
+        max_articles=args.max_articles,
+        auto_publish=args.publish,
+    ))
+
+    print("\n--- Pipeline Results ---")
+    print(f"Events scraped: {stats.events_scraped}")
+    print(f"Events classified: {stats.events_classified} ({stats.events_relevant} relevant)")
+    print(f"Articles generated: {stats.articles_generated}")
+    print(f"Articles validated: {stats.articles_validated} ({stats.articles_passed} passed)")
+    print(f"Articles published: {stats.articles_published}")
+    print(f"Total cost: ${stats.generation_cost_usd:.4f}")
+
+    if stats.errors:
+        print(f"\nErrors ({len(stats.errors)}):")
+        for error in stats.errors[:5]:
+            print(f"  - {error}")
+
+
+def cmd_scrape(args):
+    """Run scrapers."""
+    from backend.scrapers import ScraperManager
+    from backend.models import SessionLocal, init_db
+
+    init_db()
+    db = SessionLocal()
+
+    async def do_scrape():
+        manager = ScraperManager(db_session=db)
+        if args.source:
+            print(f"Scraping source: {args.source}")
+            events = await manager.scrape_source(args.source)
+            print(f"Scraped {len(events)} events")
+        else:
+            print("Scraping all sources...")
+            results = await manager.scrape_all(save_to_db=True)
+            total = sum(len(events) for events in results.values())
+            print(f"Scraped {total} events from {len(results)} sources:")
+            for source, events in results.items():
+                print(f"  - {source}: {len(events)}")
+
+    asyncio.run(do_scrape())
+    db.close()
+
+
+def cmd_classify(args):
+    """Classify events."""
+    from backend.models import SessionLocal, init_db, ScrapedEvent, Classification
+    from backend.classifier import ClaudeClassifier
+
+    init_db()
+    db = SessionLocal()
+    classifier = ClaudeClassifier()
+
+    if args.event_id:
+        # Classify specific event
+        event = db.query(ScrapedEvent).filter(ScrapedEvent.id == args.event_id).first()
+        if not event:
+            print(f"Event {args.event_id} not found")
+            return
+
+        print(f"Classifying event: {event.title}")
+        result = classifier.classify_event(
+            event_id=event.id,
+            title=event.title,
+            summary=event.summary,
+            source_type=event.source.source_type.value if event.source else "unknown",
+            tags=event.tags or [],
+            extra_data=event.extra_data,
+        )
+
+        if result:
+            print(f"\nClassification:")
+            print(f"  Blog: {result.blog_domain}")
+            print(f"  Format: {result.article_format}")
+            print(f"  Relevance: {result.relevance_score:.2f}")
+            print(f"  Title: {result.suggested_title}")
+        else:
+            print("Classification failed")
+    else:
+        # Classify unclassified events
+        events = db.query(ScrapedEvent).filter(
+            ScrapedEvent.classified == False
+        ).limit(args.limit).all()
+
+        print(f"Classifying {len(events)} events...")
+        for event in events:
+            result = classifier.classify_event(
+                event_id=event.id,
+                title=event.title,
+                summary=event.summary,
+                source_type=event.source.source_type.value if event.source else "unknown",
+                tags=event.tags or [],
+                extra_data=event.extra_data,
+            )
+
+            if result:
+                # Save to DB
+                classification = Classification(
+                    event_id=event.id,
+                    blog_domain=result.blog_domain,
+                    article_format=result.article_format,
+                    relevance_score=result.relevance_score,
+                    urgency_score=result.urgency_score,
+                    suggested_angle=result.suggested_angle,
+                    suggested_title=result.suggested_title,
+                    keywords=result.keywords,
+                    reasoning=result.reasoning,
+                    input_tokens=result.input_tokens,
+                    output_tokens=result.output_tokens,
+                    cost_usd=result.cost_usd,
+                )
+                db.add(classification)
+                event.classified = True
+                print(f"  {event.id}: {result.blog_domain} ({result.relevance_score:.2f})")
+
+        db.commit()
+        print("Done!")
+
+    db.close()
+
+
+def cmd_generate(args):
+    """Generate articles from classifications."""
+    from backend.models import SessionLocal, init_db, Classification, GeneratedArticle, ArticleStatus
+    from backend.generator import ArticleGenerator
+
+    init_db()
+    db = SessionLocal()
+    generator = ArticleGenerator()
+
+    if args.classification_id:
+        classification = db.query(Classification).filter(
+            Classification.id == args.classification_id
+        ).first()
+
+        if not classification:
+            print(f"Classification {args.classification_id} not found")
+            return
+
+        classifications = [classification]
+    else:
+        # Get relevant classifications without articles
+        classifications = db.query(Classification).filter(
+            Classification.relevance_score >= 0.4,
+        ).outerjoin(GeneratedArticle).filter(
+            GeneratedArticle.id == None
+        ).order_by(
+            Classification.urgency_score.desc()
+        ).limit(args.limit).all()
+
+    print(f"Generating {len(classifications)} articles...")
+
+    for classification in classifications:
+        event = classification.event
+        if not event:
+            continue
+
+        print(f"\nGenerating: {classification.suggested_title[:50]}...")
+
+        result = generator.generate_article(
+            classification_id=classification.id,
+            blog_domain=classification.blog_domain,
+            article_format=classification.article_format,
+            event_title=event.title,
+            event_summary=event.summary or "",
+            suggested_angle=classification.suggested_angle,
+            suggested_title=classification.suggested_title,
+            keywords=classification.keywords or [],
+            event_url=event.external_url,
+            extra_data=event.extra_data,
+        )
+
+        if result:
+            article = GeneratedArticle(
+                classification_id=classification.id,
+                blog_domain=result.blog_domain,
+                slug=result.slug,
+                article_format=result.article_format,
+                title=result.title,
+                content_md=result.content_md,
+                content_html=result.content_html,
+                outline=result.outline,
+                meta_title=result.meta_title,
+                meta_description=result.meta_description,
+                keywords=result.keywords,
+                category=result.category,
+                tags=result.tags,
+                faq=result.faq,
+                word_count=result.word_count,
+                reading_time_minutes=result.reading_time_minutes,
+                outline_tokens=result.outline_tokens,
+                content_input_tokens=result.content_input_tokens,
+                content_output_tokens=result.content_output_tokens,
+                total_cost_usd=result.total_cost_usd,
+                generation_time_seconds=result.generation_time_seconds,
+                status=ArticleStatus.DRAFT,
+            )
+            db.add(article)
+            db.commit()
+            print(f"  Created article #{article.id}: {result.word_count} words, ${result.total_cost_usd:.4f}")
+        else:
+            print("  Generation failed")
+
+    db.close()
+
+
+def cmd_validate(args):
+    """Validate articles."""
+    from backend.models import SessionLocal, init_db, GeneratedArticle, ArticleStatus, ArticleValidation
+    from backend.validator import ArticleValidator
+
+    init_db()
+    db = SessionLocal()
+    validator = ArticleValidator()
+
+    if args.article_id:
+        articles = [db.query(GeneratedArticle).filter(GeneratedArticle.id == args.article_id).first()]
+        if not articles[0]:
+            print(f"Article {args.article_id} not found")
+            return
+    else:
+        articles = db.query(GeneratedArticle).filter(
+            GeneratedArticle.status == ArticleStatus.DRAFT
+        ).limit(args.limit).all()
+
+    print(f"Validating {len(articles)} articles...")
+
+    for article in articles:
+        print(f"\nValidating: {article.title[:50]}...")
+
+        article.status = ArticleStatus.VALIDATING
+        db.commit()
+
+        report = validator.validate_article(
+            article_id=article.id,
+            title=article.title,
+            content_md=article.content_md,
+            content_html=article.content_html,
+            meta_title=article.meta_title,
+            meta_description=article.meta_description,
+            keywords=article.keywords or [],
+            faq=article.faq or [],
+            word_count=article.word_count,
+        )
+
+        # Save validations
+        for validation in report.validations:
+            av = ArticleValidation(
+                article_id=article.id,
+                validation_type=validation.validation_type,
+                passed=validation.passed,
+                score=validation.score,
+                issues=validation.issues,
+                suggestions=validation.suggestions,
+                details=validation.details,
+            )
+            db.add(av)
+
+        if report.overall_passed:
+            article.status = ArticleStatus.VALIDATED
+            article.validated_at = datetime.utcnow()
+            print(f"  PASSED (score: {report.overall_score:.0f})")
+        else:
+            article.status = ArticleStatus.FAILED
+            print(f"  FAILED (score: {report.overall_score:.0f})")
+            for issue in report.blocking_issues:
+                print(f"    - {issue}")
+
+        db.commit()
+
+    db.close()
+
+
+def cmd_publish(args):
+    """Publish articles."""
+    from backend.models import SessionLocal, init_db, GeneratedArticle, ArticleStatus
+    from backend.publisher import ArticlePublisher
+
+    init_db()
+    db = SessionLocal()
+    publisher = ArticlePublisher(db_session=db)
+
+    if args.article_id:
+        articles = [db.query(GeneratedArticle).filter(GeneratedArticle.id == args.article_id).first()]
+        if not articles[0]:
+            print(f"Article {args.article_id} not found")
+            return
+    else:
+        articles = db.query(GeneratedArticle).filter(
+            GeneratedArticle.status == ArticleStatus.VALIDATED
+        ).limit(args.limit).all()
+
+    print(f"Publishing {len(articles)} articles...")
+
+    for article in articles:
+        print(f"\nPublishing: {article.title[:50]}...")
+
+        result = publisher.publish_article(
+            article_id=article.id,
+            blog_domain=article.blog_domain,
+            slug=article.slug,
+        )
+
+        if result.success:
+            print(f"  Published: {result.published_url}")
+        else:
+            print(f"  Failed: {result.error}")
+
+    db.close()
+
+
+def cmd_status(args):
+    """Show system status."""
+    from backend.models import SessionLocal, init_db, ScrapedEvent, Classification, GeneratedArticle, ArticleStatus
+
+    init_db()
+    db = SessionLocal()
+
+    total_events = db.query(ScrapedEvent).count()
+    classified_events = db.query(ScrapedEvent).filter(ScrapedEvent.classified == True).count()
+    total_classifications = db.query(Classification).count()
+    total_articles = db.query(GeneratedArticle).count()
+
+    status_counts = {}
+    for status in ArticleStatus:
+        count = db.query(GeneratedArticle).filter(GeneratedArticle.status == status).count()
+        status_counts[status.value] = count
+
+    print("=== Blogs Zombies V2 Status ===\n")
+    print(f"Events: {total_events} total, {classified_events} classified")
+    print(f"Classifications: {total_classifications}")
+    print(f"Articles: {total_articles} total")
+    print(f"  - Draft: {status_counts.get('draft', 0)}")
+    print(f"  - Validated: {status_counts.get('validated', 0)}")
+    print(f"  - Published: {status_counts.get('published', 0)}")
+    print(f"  - Failed: {status_counts.get('failed', 0)}")
+
+    db.close()
+
+
+def cmd_server(args):
+    """Start the API server."""
+    import uvicorn
+
+    print(f"Starting API server on {args.host}:{args.port}...")
+    uvicorn.run(
+        "backend.api.main:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+    )
+
+
+def cmd_scheduler(args):
+    """Start the scheduler."""
+    from backend.scheduler import main as scheduler_main
+    scheduler_main()
+
+
+def cmd_blogs(args):
+    """List configured blogs."""
+    import yaml
+
+    blogs_file = get_project_root() / "config" / "blogs.yaml"
+    with open(blogs_file) as f:
+        data = yaml.safe_load(f)
+
+    print("=== Configured Blogs ===\n")
+    for blog in data.get("blogs", []):
+        print(f"{blog['domain']}")
+        print(f"  Title: {blog['title']}")
+        print(f"  Topic: {blog['topic']}")
+        print(f"  Status: {blog.get('status', 'active')}")
+        print()
+
+
+def main():
+    load_env()
+
+    parser = argparse.ArgumentParser(
+        description="Blogs Zombies V2 CLI",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+
+    # init
+    subparsers.add_parser("init", help="Initialize the database")
+
+    # run
+    run_parser = subparsers.add_parser("run", help="Run the full pipeline")
+    run_parser.add_argument("--max-articles", type=int, default=5, help="Max articles to generate")
+    run_parser.add_argument("--publish", action="store_true", help="Auto-publish validated articles")
+
+    # scrape
+    scrape_parser = subparsers.add_parser("scrape", help="Run scrapers")
+    scrape_parser.add_argument("--source", help="Specific source to scrape")
+
+    # classify
+    classify_parser = subparsers.add_parser("classify", help="Classify events")
+    classify_parser.add_argument("--event-id", type=int, help="Specific event ID")
+    classify_parser.add_argument("--limit", type=int, default=20, help="Max events to classify")
+
+    # generate
+    generate_parser = subparsers.add_parser("generate", help="Generate articles")
+    generate_parser.add_argument("--classification-id", type=int, help="Specific classification ID")
+    generate_parser.add_argument("--limit", type=int, default=5, help="Max articles to generate")
+
+    # validate
+    validate_parser = subparsers.add_parser("validate", help="Validate articles")
+    validate_parser.add_argument("--article-id", type=int, help="Specific article ID")
+    validate_parser.add_argument("--limit", type=int, default=10, help="Max articles to validate")
+
+    # publish
+    publish_parser = subparsers.add_parser("publish", help="Publish articles")
+    publish_parser.add_argument("--article-id", type=int, help="Specific article ID")
+    publish_parser.add_argument("--limit", type=int, default=5, help="Max articles to publish")
+
+    # status
+    subparsers.add_parser("status", help="Show system status")
+
+    # server
+    server_parser = subparsers.add_parser("server", help="Start API server")
+    server_parser.add_argument("--host", default="0.0.0.0", help="Host to bind")
+    server_parser.add_argument("--port", type=int, default=8765, help="Port to bind")
+    server_parser.add_argument("--reload", action="store_true", help="Enable auto-reload")
+
+    # scheduler
+    subparsers.add_parser("scheduler", help="Start background scheduler")
+
+    # blogs
+    subparsers.add_parser("blogs", help="List configured blogs")
+
+    args = parser.parse_args()
+
+    if not args.command:
+        parser.print_help()
+        return
+
+    commands = {
+        "init": cmd_init,
+        "run": cmd_run,
+        "scrape": cmd_scrape,
+        "classify": cmd_classify,
+        "generate": cmd_generate,
+        "validate": cmd_validate,
+        "publish": cmd_publish,
+        "status": cmd_status,
+        "server": cmd_server,
+        "scheduler": cmd_scheduler,
+        "blogs": cmd_blogs,
+    }
+
+    if args.command in commands:
+        commands[args.command](args)
+    else:
+        parser.print_help()
+
+
+if __name__ == "__main__":
+    main()

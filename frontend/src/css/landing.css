@@ -1,0 +1,499 @@
+/* ========================= LANDING PAGE ANIMATIONS ========================= */
+/* Ultra-modern monochrome design with elegant animations */
+
+@layer components {
+  /* -------------------- Text Reveal Animation -------------------- */
+  .text-reveal {
+    overflow: hidden;
+  }
+
+  .text-reveal-inner {
+    display: inline-block;
+    animation: text-reveal 1s cubic-bezier(0.77, 0, 0.175, 1) forwards;
+  }
+
+  @keyframes text-reveal {
+    0% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    100% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  /* -------------------- Letter Stagger Animation -------------------- */
+  .letter-stagger span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(40px) rotateX(-90deg);
+    animation: letter-appear 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes letter-appear {
+    to {
+      opacity: 1;
+      transform: translateY(0) rotateX(0deg);
+    }
+  }
+
+  /* -------------------- Smooth Fade Slide -------------------- */
+  .fade-slide-up {
+    opacity: 0;
+    transform: translateY(60px);
+    animation: fade-slide-up 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes fade-slide-up {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* -------------------- Blur Reveal -------------------- */
+  .blur-reveal {
+    opacity: 0;
+    filter: blur(20px);
+    animation: blur-reveal 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes blur-reveal {
+    to {
+      opacity: 1;
+      filter: blur(0);
+    }
+  }
+
+  /* Firefox fallback - blur animation kills perf, use scale+opacity instead */
+  @-moz-document url-prefix() {
+    .blur-reveal {
+      filter: none;
+      transform: scale(0.95);
+      animation: blur-reveal-firefox 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes blur-reveal-firefox {
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+  }
+
+  /* -------------------- Line Draw Animation -------------------- */
+  .line-draw {
+    position: relative;
+  }
+
+  .line-draw::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: line-draw 0.8s cubic-bezier(0.77, 0, 0.175, 1) 0.5s forwards;
+  }
+
+  @keyframes line-draw {
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  /* -------------------- Gradient Text Shimmer -------------------- */
+  .text-shimmer {
+    background: linear-gradient(
+      120deg,
+      #000 0%,
+      #000 40%,
+      #666 50%,
+      #000 60%,
+      #000 100%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: text-shimmer 3s ease-in-out infinite;
+  }
+
+  .text-shimmer::selection {
+    -webkit-text-fill-color: white;
+    background: black;
+  }
+
+  .text-shimmer::-moz-selection {
+    -webkit-text-fill-color: white;
+    background: black;
+  }
+
+  @keyframes text-shimmer {
+    0%, 100% {
+      background-position: 100% center;
+    }
+    50% {
+      background-position: 0% center;
+    }
+  }
+
+  /* -------------------- Floating Animation -------------------- */
+  .float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-20px);
+    }
+  }
+
+  /* -------------------- Pulse Glow -------------------- */
+  .pulse-glow {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.1);
+    }
+    50% {
+      box-shadow: 0 0 40px 10px rgba(0, 0, 0, 0.05);
+    }
+  }
+
+  /* -------------------- Magnetic Hover Effect -------------------- */
+  .magnetic-hover {
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* -------------------- Card Tilt on Hover -------------------- */
+  .card-tilt {
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    transform-style: preserve-3d;
+    perspective: 1000px;
+  }
+
+  .card-tilt:hover {
+    transform: translateY(-8px) rotateX(2deg) rotateY(-2deg);
+  }
+
+  /* -------------------- Smooth Underline -------------------- */
+  .hover-underline {
+    position: relative;
+  }
+
+  .hover-underline::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .hover-underline:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  /* -------------------- Noise Texture Overlay -------------------- */
+  .noise-overlay::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    opacity: 0.4;
+    z-index: 1;
+  }
+
+  /* -------------------- Marquee Animation -------------------- */
+  .marquee {
+    animation: marquee 30s linear infinite;
+  }
+
+  @keyframes marquee {
+    0% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(-50%);
+    }
+  }
+
+  /* -------------------- Scale In Animation -------------------- */
+  .scale-in {
+    opacity: 0;
+    transform: scale(0.9);
+    animation: scale-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes scale-in {
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  /* -------------------- Gradient Border -------------------- */
+  .gradient-border {
+    position: relative;
+    background: white;
+    border-radius: 2rem;
+  }
+
+  .gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      135deg,
+      rgba(0, 0, 0, 0.1) 0%,
+      rgba(0, 0, 0, 0.05) 50%,
+      rgba(0, 0, 0, 0.1) 100%
+    );
+    z-index: -1;
+    transition: opacity 0.5s ease;
+  }
+
+  .gradient-border:hover::before {
+    background: linear-gradient(
+      135deg,
+      rgba(0, 0, 0, 0.2) 0%,
+      rgba(0, 0, 0, 0.1) 50%,
+      rgba(0, 0, 0, 0.2) 100%
+    );
+  }
+
+  /* -------------------- Smooth Scroll Snap -------------------- */
+  .scroll-snap-container {
+    scroll-snap-type: y proximity;
+    overflow-y: scroll;
+    height: 100vh;
+  }
+
+  .scroll-snap-section {
+    scroll-snap-align: start;
+    min-height: 100vh;
+  }
+
+  /* -------------------- Interactive Grid Dots -------------------- */
+  .grid-dots {
+    background-image: radial-gradient(circle, #00000010 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* -------------------- Elegant Shadow Layers -------------------- */
+  .shadow-elegant {
+    box-shadow:
+      0 1px 1px rgba(0, 0, 0, 0.02),
+      0 2px 2px rgba(0, 0, 0, 0.02),
+      0 4px 4px rgba(0, 0, 0, 0.02),
+      0 8px 8px rgba(0, 0, 0, 0.02),
+      0 16px 16px rgba(0, 0, 0, 0.02),
+      0 32px 32px rgba(0, 0, 0, 0.02);
+    transition: box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .shadow-elegant:hover {
+    box-shadow:
+      0 1px 1px rgba(0, 0, 0, 0.03),
+      0 2px 2px rgba(0, 0, 0, 0.03),
+      0 4px 4px rgba(0, 0, 0, 0.03),
+      0 8px 8px rgba(0, 0, 0, 0.03),
+      0 16px 16px rgba(0, 0, 0, 0.03),
+      0 32px 32px rgba(0, 0, 0, 0.03),
+      0 64px 64px rgba(0, 0, 0, 0.03);
+    transform: translateY(-4px);
+  }
+
+  /* -------------------- Smooth Number Counter -------------------- */
+  .counter {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  /* -------------------- Button Magnetic Ripple -------------------- */
+  .btn-ripple {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-ripple::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    top: 0;
+    left: 0;
+    background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 60%);
+    transform: scale(0);
+    opacity: 0;
+    transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+                opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-ripple:hover::after {
+    transform: scale(2.5);
+    opacity: 1;
+  }
+
+  /* -------------------- Morphing Background -------------------- */
+  .morph-bg {
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0,0,0,0.03), transparent),
+      radial-gradient(ellipse 60% 30% at 80% 50%, rgba(0,0,0,0.02), transparent),
+      radial-gradient(ellipse 50% 50% at 20% 80%, rgba(0,0,0,0.02), transparent);
+    animation: morph-bg 20s ease-in-out infinite;
+  }
+
+  @keyframes morph-bg {
+    0%, 100% {
+      background-position: 0% 0%, 100% 50%, 0% 100%;
+    }
+    50% {
+      background-position: 100% 100%, 0% 50%, 100% 0%;
+    }
+  }
+}
+
+/* -------------------- Respect Reduced Motion -------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .text-reveal-inner,
+  .letter-stagger span,
+  .fade-slide-up,
+  .blur-reveal,
+  .line-draw::after,
+  .text-shimmer,
+  .float,
+  .pulse-glow,
+  .marquee,
+  .scale-in,
+  .morph-bg {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* -------------------- Dark Mode Overrides -------------------- */
+@layer components {
+  /* Text shimmer for dark mode */
+  [data-theme="dark"] .text-shimmer {
+    background: linear-gradient(
+      120deg,
+      #e5e7eb 0%,
+      #e5e7eb 40%,
+      #94a3b8 50%,
+      #e5e7eb 60%,
+      #e5e7eb 100%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  [data-theme="dark"] .text-shimmer::selection {
+    -webkit-text-fill-color: black;
+    background: white;
+  }
+
+  /* Gradient border for dark mode */
+  [data-theme="dark"] .gradient-border {
+    background: var(--surface);
+  }
+
+  [data-theme="dark"] .gradient-border::before {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0.05) 50%,
+      rgba(255, 255, 255, 0.1) 100%
+    );
+  }
+
+  [data-theme="dark"] .gradient-border:hover::before {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0.1) 50%,
+      rgba(255, 255, 255, 0.2) 100%
+    );
+  }
+
+  /* Grid dots for dark mode */
+  [data-theme="dark"] .grid-dots {
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+  }
+
+  /* Shadow elegant for dark mode */
+  [data-theme="dark"] .shadow-elegant {
+    box-shadow:
+      0 1px 1px rgba(0, 0, 0, 0.1),
+      0 2px 2px rgba(0, 0, 0, 0.1),
+      0 4px 4px rgba(0, 0, 0, 0.1),
+      0 8px 8px rgba(0, 0, 0, 0.1),
+      0 16px 16px rgba(0, 0, 0, 0.1),
+      0 32px 32px rgba(0, 0, 0, 0.1);
+  }
+
+  [data-theme="dark"] .shadow-elegant:hover {
+    box-shadow:
+      0 1px 1px rgba(0, 0, 0, 0.15),
+      0 2px 2px rgba(0, 0, 0, 0.15),
+      0 4px 4px rgba(0, 0, 0, 0.15),
+      0 8px 8px rgba(0, 0, 0, 0.15),
+      0 16px 16px rgba(0, 0, 0, 0.15),
+      0 32px 32px rgba(0, 0, 0, 0.15),
+      0 64px 64px rgba(0, 0, 0, 0.15);
+  }
+
+  /* Pulse glow for dark mode */
+  [data-theme="dark"] .pulse-glow {
+    animation: pulse-glow-dark 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow-dark {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.1);
+    }
+    50% {
+      box-shadow: 0 0 40px 10px rgba(255, 255, 255, 0.05);
+    }
+  }
+
+  /* Morph background for dark mode */
+  [data-theme="dark"] .morph-bg {
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255, 255, 255, 0.03), transparent),
+      radial-gradient(ellipse 60% 30% at 80% 50%, rgba(255, 255, 255, 0.02), transparent),
+      radial-gradient(ellipse 50% 50% at 20% 80%, rgba(255, 255, 255, 0.02), transparent);
+  }
+
+  /* Noise overlay for dark mode */
+  [data-theme="dark"] .noise-overlay::before {
+    opacity: 0.2;
+  }
+
+  /* Button ripple for dark mode */
+  [data-theme="dark"] .btn-ripple::after {
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.3) 0%, transparent 60%);
+  }
+}

@@ -1,0 +1,9 @@
+{
+"language": "node",
+"entry": "index.js",
+"package_json_s3_key": "aws-runner/examples/package.json",
+"package_lock_s3_key": "aws-runner/examples/package-lock.json",
+"code_s3_key": "aws-runner/examples/node-job.zip",
+"workdir": "/workspace",
+"outputs_s3_prefix": "aws-runner/outputs/example-node/"
+}

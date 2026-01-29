@@ -1,0 +1,348 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Functory API v0",
+    "version": "v0",
+    "description": "OpenAPI spec for Functory /api/v0. Authentication via 'X-API-Key' header unless stated otherwise."
+  },
+  "servers": [
+    { "url": "https://api.functory.example" },
+    { "url": "http://localhost:8000" }
+  ],
+  "tags": [
+    { "name": "Tokens" },
+    { "name": "Search" },
+    { "name": "Functions" }
+  ],
+  "paths": {
+    "/api/v0/tokens": {
+      "get": {
+        "tags": ["Tokens"],
+        "summary": "Get token balance",
+        "description": "Return only the token balance for the account linked to the provided API key.",
+        "operationId": "getTokensBalance",
+        "responses": {
+          "200": {
+            "description": "Token balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/TokensBalanceResponse" },
+                    { "type": "integer", "description": "Raw integer balance (alternative minimal form)." }
+                  ]
+                },
+                "examples": {
+                  "object": { "summary": "Object form", "value": { "balance": 12345 } },
+                  "integer": { "summary": "Raw integer form", "value": 12345 }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" }
+        },
+        "security": [
+          { "ApiKeyAuth": [] }
+        ]
+      }
+    },
+    "/api/v0/search": {
+      "get": {
+        "tags": ["Search"],
+        "summary": "Search functions",
+        "description": "Search functions with light ranking and optional filters.",
+        "operationId": "searchFunctions",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Free-text across keywords/title/description."
+          },
+          {
+            "name": "namespace",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Restrict to one namespace."
+          },
+          {
+            "name": "visibility",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["private", "monetized", "open_source", "source_available"]
+            },
+            "description": "Filter by visibility."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search results",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SearchResponse" },
+                "example": {
+                  "items": [
+                    {
+                      "id": "55d0e7d3-2680-459c-b6bf-0f4c4e4a8a73",
+                      "namespace": "demo",
+                      "name": "hello-world",
+                      "visibility": "private",
+                      "created_at": "2025-09-03T16:16:28Z",
+                      "tenant_id": "26c10c4a-8c36-4ce2-8330-a4570da5b49f",
+                      "description": "Function description.",
+                      "keywords": ["time"]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v0/func/{namespace}/{name}/infos": {
+      "get": {
+        "tags": ["Functions"],
+        "summary": "Manifest + description",
+        "description": "Return visibility, selected version, human description, and raw manifest.",
+        "operationId": "getFunctionInfoByName",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Function namespace."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Function name."
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Optional version to target."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Function info and manifest",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FunctionInfo" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" }
+        },
+        "security": [
+          { "ApiKeyAuth": [] }
+        ]
+      }
+    },
+    "/api/v0/func/{namespace}/{name}/run": {
+      "post": {
+        "tags": ["Functions"],
+        "summary": "Run by namespace/name (simplified)",
+        "description": "Simplified wrapper that resolves (namespace, name) → function_id and executes it with wait=true. No query parameters are accepted; the body is minimal: {\"inputs\": {...}}. Server timeout is fixed to 120 seconds (not configurable). Resolution priority: (1) function owned by the current tenant; else (2) most recent public function among visibility ∈ {monetized, open_source, source_available}; else 404.",
+        "operationId": "runFunctionByName",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Function namespace."
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Function name."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RunByNameRequest" },
+              "example": { "inputs": { "echo": "hello" } }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Run result",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RunResult" },
+                "example": {
+                  "run_id": "abc123",
+                  "status": "completed",
+                  "result": { "echo": "hello" },
+                  "stdout": null,
+                  "stderr": null,
+                  "started_at": "2025-09-04T10:00:00Z",
+                  "finished_at": "2025-09-04T10:00:01Z",
+                  "billed_seconds": 1
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" }
+        },
+        "security": [
+          { "ApiKeyAuth": [] }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TokensBalanceResponse": {
+        "type": "object",
+        "properties": {
+          "balance": { "type": "integer" }
+        },
+        "required": ["balance"],
+        "additionalProperties": false
+      },
+      "SearchResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FunctionSummary" }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "FunctionSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "namespace": { "type": "string" },
+          "name": { "type": "string" },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "monetized", "open_source", "source_available"]
+          },
+          "created_at": { "type": "string", "format": "date-time" },
+          "tenant_id": { "type": "string", "format": "uuid" },
+          "description": { "type": ["string", "null"] },
+          "keywords": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["id", "namespace", "name", "visibility", "created_at", "tenant_id"],
+        "additionalProperties": false
+      },
+      "FunctionInfo": {
+        "type": "object",
+        "properties": {
+          "function_id": { "type": "string", "format": "uuid" },
+          "namespace": { "type": "string" },
+          "name": { "type": "string" },
+          "visibility": {
+            "type": "string",
+            "enum": ["private", "monetized", "open_source", "source_available"]
+          },
+          "version": { "type": ["string", "null"] },
+          "description": { "type": ["string", "null"] },
+          "manifest": {
+            "type": "object",
+            "description": "Raw manifest (opaque to the API).",
+            "additionalProperties": true
+          }
+        },
+        "required": ["function_id", "namespace", "name", "visibility"],
+        "additionalProperties": false
+      },
+      "RunByNameRequest": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": ["inputs"],
+        "additionalProperties": false
+      },
+      "RunResult": {
+        "type": "object",
+        "properties": {
+          "run_id": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["queued", "running", "completed", "failed", "canceled"]
+          },
+          "result": {
+            "type": ["object", "null"],
+            "additionalProperties": true
+          },
+          "stdout": { "type": ["string", "null"] },
+          "stderr": { "type": ["string", "null"] },
+          "started_at": { "type": ["string", "null"], "format": "date-time" },
+          "finished_at": { "type": ["string", "null"], "format": "date-time" },
+          "billed_seconds": { "type": ["number", "null"] }
+        },
+        "required": ["run_id", "status"],
+        "additionalProperties": false
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "detail": { "type": "string" }
+        },
+        "required": ["detail"],
+        "additionalProperties": true
+      }
+    },
+    "responses": {
+      "UnauthorizedError": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+            "example": { "detail": "Not authenticated" }
+          }
+        }
+      },
+      "NotFoundError": {
+        "description": "Not found",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+            "example": { "detail": "Not found" }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    }
+  },
+  "security": [
+    { "ApiKeyAuth": [] }
+  ]
+}

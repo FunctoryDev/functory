@@ -1,0 +1,23 @@
+{
+  "language": "python",
+  "entry": "main.py",
+  "requirements_s3_key": "aws-runner/examples/requirements.txt",
+  "code_s3_key": "aws-runner/examples/python-job.zip",
+  "workdir": "/workspace",
+  "outputs_s3_prefix": "aws-runner/outputs/smoke-python/",
+  "meta": {
+    "smoke": true,
+    "note": "this is the end-to-end smoke test spec"
+  }
+}
+{
+"language": "python",
+"entry": "main.py",
+"requirements_s3_key": "aws-runner/examples/requirements.txt",
+"code_s3_key": "aws-runner/examples/python-job.zip",
+"workdir": "/workspace",
+"outputs_s3_prefix": "aws-runner/outputs/example-python/",
+  "meta": {
+    "example": true
+  }
+}

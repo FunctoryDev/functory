@@ -1,0 +1,177 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>SSE POST test</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 20px; }
+  .row { margin: 8px 0; }
+  #out { white-space: pre-wrap; background: #0b1020; color: #cde1ff; padding: 12px; border-radius: 8px; min-height: 220px; }
+  input, button { font: inherit; }
+  input[type="text"] { width: 520px; }
+</style>
+
+<h1>SSE POST test</h1>
+
+<div class="row">
+  <label>Endpoint:&nbsp;
+    <input id="url" type="text" value="http://localhost:8000/gateway/submit?stream=true" />
+  </label>
+</div>
+
+<div class="row">
+  <label>API Key:&nbsp;
+    <input id="tok" type="text"
+           value="d1fedb48.l6z24XEUsys7BEfLYukZF1YMzWH6zEaPMYJG5_0eoWQ" />
+  </label>
+</div>
+
+<div class="row">
+  <label>Payload JSON:&nbsp;
+    <input id="payload" type="text"
+           value='{"code":"print(\"hello from SSE test\")"}' />
+  </label>
+</div>
+
+<div class="row">
+  <button id="go-xhr">GO (XHR streaming)</button>
+  <button id="go-fetch">GO (fetch streaming)</button>
+  <button id="preflight">Test OPTIONS (preflight manuel)</button>
+  <button id="clear">Clear</button>
+</div>
+
+<pre id="out"></pre>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const out = $('out');
+const log = (x) => { out.textContent += (typeof x === 'string' ? x : JSON.stringify(x, null, 2)) + '\n'; };
+const clearOut = () => { out.textContent = ''; };
+
+function headersFor(key) {
+  return {
+    "Accept": "text/event-stream",
+    "Content-Type": "application/json",
+    // Les 2 en-têtes pour couvrir toutes les branches d’auth côté backend:
+    "X-API-Key": key,
+    "Authorization": "ApiKey " + key,
+    // Pratique pour voir les détails côté /__debug/errors si dispo:
+    "X-Debug": "1"
+  };
+}
+
+$('go-xhr').onclick = () => {
+  clearOut();
+  const url = $('url').value.trim();
+  const key = $('tok').value.trim();
+  const body = $('payload').value.trim();
+
+  log('→ XHR ' + url);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", url, true);
+  xhr.responseType = "";            // texte brut (obligatoire pour le streaming XHR)
+  xhr.withCredentials = false;      // pas de cookies requis
+  const h = headersFor(key);
+  for (const [k, v] of Object.entries(h)) xhr.setRequestHeader(k, v);
+
+  let lastLen = 0;
+  const decoder = new TextDecoder();
+
+  xhr.onprogress = () => {
+    // xhr.responseText grandit au fil de l’eau
+    const chunk = xhr.responseText.substring(lastLen);
+    lastLen = xhr.responseText.length;
+    if (chunk) {
+      // Optionnel: parse SSE "data:" – ici on affiche brut
+      out.textContent += chunk;
+    }
+  };
+
+  xhr.onload = () => {
+    log('\n[done] status=' + xhr.status);
+    // Affiche les en-têtes reçus (à la fin seulement en XHR)
+    log(xhr.getAllResponseHeaders());
+  };
+
+  xhr.onerror = () => {
+    log('\n[error] network or CORS');
+  };
+
+  try {
+    xhr.send(body || "{}");
+  } catch (e) {
+    log('[send error] ' + e);
+  }
+};
+
+$('go-fetch').onclick = async () => {
+  clearOut();
+  const url = $('url').value.trim();
+  const key = $('tok').value.trim();
+  const body = $('payload').value.trim() || "{}";
+
+  log('→ fetch ' + url);
+
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      mode: "cors",
+      credentials: "omit",
+      headers: headersFor(key),
+      body
+    });
+
+    log('status=' + resp.status + ' ' + resp.statusText);
+    // Affiche quelques en-têtes utiles côté CORS/stream
+    log('content-type: ' + resp.headers.get('content-type'));
+    log('cache-control: ' + resp.headers.get('cache-control'));
+    log('x-request-id: ' + resp.headers.get('x-request-id'));
+    log('--- stream ---');
+
+    if (!resp.body) {
+      log('[no body]');
+      return;
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const text = decoder.decode(value, { stream: true });
+      out.textContent += text;   // brut (tu peux parser les lignes commençant par "data:")
+    }
+
+    log('\n[done]');
+  } catch (e) {
+    log('[fetch error] ' + e);
+  }
+};
+
+$('preflight').onclick = async () => {
+  clearOut();
+  const url = $('url').value.trim();
+  const key = $('tok').value.trim();
+
+  log('→ manual OPTIONS ' + url);
+  try {
+    const r = await fetch(url, {
+      method: 'OPTIONS',
+      mode: 'cors',
+      headers: {
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type, x-api-key, authorization',
+        ...headersFor(key) // pas obligatoire pour le preflight, mais ok
+      }
+    });
+    log('status=' + r.status);
+    log('AC-Allow-Origin: ' + r.headers.get('access-control-allow-origin'));
+    log('AC-Allow-Headers: ' + r.headers.get('access-control-allow-headers'));
+    log('AC-Allow-Methods: ' + r.headers.get('access-control-allow-methods'));
+    log('AC-Allow-Credentials: ' + r.headers.get('access-control-allow-credentials'));
+  } catch (e) {
+    log('[options error] ' + e);
+  }
+};
+
+$('clear').onclick = clearOut;
+</script>

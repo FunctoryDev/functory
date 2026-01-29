@@ -1,0 +1,7 @@
+[project]
+requires-python = "==3.12.11"
+dependencies = [
+  "numpy==2.3.3",
+  "pandas==2.3.2",
+  "nio==3.4.2"
+]

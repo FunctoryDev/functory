@@ -1,0 +1,18 @@
+[Unit]
+Description=Function Ideas Scanner API
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/Functory/blogs_zombies_v2/function_ideas_scanner
+Environment=PORT=8768
+Environment=PYTHONPATH=/opt/Functory/blogs_zombies_v2/function_ideas_scanner
+Environment=GITHUB_TOKEN=
+ExecStart=/opt/Functory/blogs_zombies_v2/function_ideas_scanner/venv/bin/python -m uvicorn api:app --host 0.0.0.0 --port 8768 --workers 2
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

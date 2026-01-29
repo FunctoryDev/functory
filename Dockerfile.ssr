@@ -1,0 +1,37 @@
+# ========= Stage 1: build SSR + client =========
+FROM node:20-alpine AS builder
+WORKDIR /app/frontend
+
+# Install deps
+COPY frontend/package*.json ./
+RUN npm ci
+
+# Build client + SSR
+COPY frontend/ ./
+# Assumptions:
+# - "build" => build client (dist/)
+# - "build:ssr" => build SSR bundle (dist/server/entry-server.js)
+# Adapte si tes scripts diffèrent.
+RUN npm run build && npm run build:ssr
+
+# ========= Stage 2: runtime SSR =========
+FROM node:20-alpine
+WORKDIR /app/frontend
+
+ENV NODE_ENV=production
+ENV SSR_PORT=3000
+
+RUN apk add --no-cache curl
+
+# Copy built artifacts + runtime deps
+COPY --from=builder /app/frontend/dist ./dist
+COPY --from=builder /app/frontend/server.js ./server.js
+COPY --from=builder /app/frontend/node_modules ./node_modules
+COPY --from=builder /app/frontend/package*.json ./
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:3000/healthz || exit 1
+
+CMD ["node", "server.js"]

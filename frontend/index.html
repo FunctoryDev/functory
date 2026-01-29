@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Functory</title>
+    <!-- Icons (ICO + SVG + PNG fallbacks, Apple & Safari pinned) -->
+    <link rel="icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#0f172a">
+    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#0f172a">
+
+    <!-- Google Analytics (GA4) - only on production -->
+    <script>
+      (function() {
+        var host = window.location.hostname || '';
+        var isStaging = host.toLowerCase().startsWith('staging.');
+        var isLocalhost = host === 'localhost' || host === '127.0.0.1';
+        if (isStaging || isLocalhost) {
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function() {};
+          console.log('[GA] Disabled on staging/localhost');
+          return;
+        }
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-END4XQBK31';
+        document.head.appendChild(s);
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', 'G-END4XQBK31', { send_page_view: false });
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div id="root"><!--ssr-outlet--></div>
+
+    <script>
+      (function () {
+        try {
+          var u = new URL(window.location.href);
+          var r = u.searchParams.get('r');
+          if (!r) return;
+          try { localStorage.setItem('wl_referral_seen', JSON.stringify(r)); } catch {}
+          document.cookie = "wl_r=" + encodeURIComponent(r) + "; Max-Age=2592000; Path=/; SameSite=Lax";
+          u.searchParams.delete('r');
+          var clean = u.pathname + (u.search ? "?" + u.searchParams.toString() : "") + u.hash;
+          window.history.replaceState(null, "", clean);
+          console.log("[WL] captured ?r=", r, "→ LS + cookie wl_r; cleaned URL");
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- NEW: client entry SSR-aware -->
+    <script type="module" src="/src/entry-client.jsx"></script>
+
+    <!-- Usersnap & Hotjar - only on production -->
+    <script>
+    (function() {
+      var host = window.location.hostname || '';
+      var isStaging = host.toLowerCase().startsWith('staging.');
+      var isLocalhost = host === 'localhost' || host === '127.0.0.1';
+      if (isStaging || isLocalhost) return;
+
+      // Usersnap
+      window.onUsersnapLoad = function(api) { api.init(); };
+      var script = document.createElement('script');
+      script.defer = 1;
+      script.src = 'https://widget.usersnap.com/global/load/d0cbbccf-9fa7-4d49-bed7-0a754a921722?onload=onUsersnapLoad';
+      document.getElementsByTagName('head')[0].appendChild(script);
+
+      // Hotjar
+      window.hj=window.hj||function(){(window.hj.q=window.hj.q||[]).push(arguments)};
+      window._hjSettings={hjid:2132583,hjsv:6};
+      var r=document.createElement('script');r.async=1;
+      r.src='https://static.hotjar.com/c/hotjar-'+window._hjSettings.hjid+'.js?sv='+window._hjSettings.hjsv;
+      document.getElementsByTagName('head')[0].appendChild(r);
+    })();
+    </script>
+  </body>
+</html>

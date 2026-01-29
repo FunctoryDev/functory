@@ -1,0 +1,204 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Shiny button reusable class ---------- */
+@layer components {
+  .btn-shiny {
+    @apply relative inline-flex h-11 items-center justify-center gap-2
+           rounded-xl px-4 text-sm font-semibold text-white
+           bg-slate-900 shadow-sm transition-all duration-300 ease-out
+           will-change-transform focus:outline-none focus:ring-4 focus:ring-slate-200
+           disabled:opacity-60 disabled:pointer-events-none;
+    /* fin liseré blanc + légère ombre */
+    box-shadow:
+      inset 0 0 0 2px rgb(255 255 255 / 1),
+      0 1px 2px 0 rgb(0 0 0 / 0.06);
+    cursor: pointer;
+  }
+
+  .btn-shiny:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 0 0 2px rgb(255 255 255 / 1),
+      0 6px 14px 0 rgb(15 23 42 / 0.15);
+  }
+
+  .btn-shiny:active { transform: translateY(0); }
+
+  /* Glow radial qui suit la souris (via --x/--y) */
+  .btn-shiny::before {
+    content: "";
+    position: absolute; inset: 0; border-radius: 0.75rem;
+    pointer-events: none; opacity: 0;
+    background: radial-gradient(600px circle at var(--x,50%) var(--y,50%),
+                                 rgba(148,163,184,0.35), transparent 40%);
+    transition: opacity .3s ease-out;
+  }
+  .btn-shiny:hover::before { opacity: 1; }
+
+  /* Balayage "shine" au hover */
+  .btn-shiny::after {
+    content: ""; position: absolute; inset: 0; border-radius: 0.75rem;
+    transform: translateX(-100%); opacity: 0; pointer-events: none;
+    background-image: linear-gradient(90deg, transparent, rgba(203,213,225,.3), transparent);
+    transition: transform .7s ease-out, opacity .7s ease-out;
+    will-change: transform, opacity;
+  }
+  .btn-shiny:hover::after { transform: translateX(100%); opacity: 1; }
+}
+
+/* Respecte prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .btn-shiny,
+  .btn-shiny::before,
+  .btn-shiny::after { transition: none; animation: none; }
+}
+
+/* ---------- AI Button with animated gradient border ---------- */
+@layer components {
+  .btn-ai {
+    @apply relative inline-flex items-center justify-center gap-1.5
+           rounded-lg px-3 py-1.5 text-xs font-semibold text-white
+           bg-slate-900 shadow-sm transition-all duration-300 ease-out
+           focus:outline-none focus:ring-2 focus:ring-slate-400
+           disabled:opacity-50 disabled:pointer-events-none;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  /* Animated gradient border effect */
+  .btn-ai::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 0.5rem;
+    padding: 1.5px;
+    background: linear-gradient(
+      135deg,
+      #6366f1 0%,
+      #8b5cf6 25%,
+      #d946ef 50%,
+      #8b5cf6 75%,
+      #6366f1 100%
+    );
+    background-size: 300% 300%;
+    animation: ai-gradient 3s ease infinite;
+    /* Cross-browser mask for border effect */
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  /* Firefox fallback - simpler border glow without mask */
+  @-moz-document url-prefix() {
+    .btn-ai::before {
+      mask: none;
+      -webkit-mask: none;
+      background: none;
+      border: 1.5px solid transparent;
+      background-image: linear-gradient(#1e293b, #1e293b), linear-gradient(135deg, #6366f1, #8b5cf6, #d946ef, #8b5cf6, #6366f1);
+      background-origin: border-box;
+      background-clip: padding-box, border-box;
+    }
+  }
+
+  .btn-ai:hover::before {
+    opacity: 1;
+  }
+
+  /* Subtle shimmer effect on hover */
+  .btn-ai::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 0.5rem;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(139, 92, 246, 0.15) 50%,
+      transparent 100%
+    );
+    transform: translateX(-100%);
+    transition: transform 0.6s ease;
+    pointer-events: none;
+  }
+
+  .btn-ai:hover::after {
+    transform: translateX(100%);
+  }
+
+  .btn-ai:hover {
+    @apply bg-slate-800;
+    box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
+  }
+
+  /* Loading state */
+  .btn-ai.loading {
+    @apply bg-slate-200 text-slate-600 cursor-wait;
+  }
+
+  .btn-ai.loading::before,
+  .btn-ai.loading::after {
+    display: none;
+  }
+}
+
+@keyframes ai-gradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-ai::before,
+  .btn-ai::after { animation: none; transition: none; }
+}
+
+/* ---------- Dark Mode Overrides ---------- */
+@layer components {
+  /* Shiny button dark mode */
+  [data-theme="dark"] .btn-shiny {
+    @apply bg-white text-slate-900;
+    box-shadow:
+      inset 0 0 0 2px rgba(0, 0, 0, 0.1),
+      0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  [data-theme="dark"] .btn-shiny:hover {
+    box-shadow:
+      inset 0 0 0 2px rgba(0, 0, 0, 0.1),
+      0 6px 14px 0 rgba(0, 0, 0, 0.4);
+  }
+
+  [data-theme="dark"] .btn-shiny::before {
+    background: radial-gradient(600px circle at var(--x,50%) var(--y,50%),
+                                 rgba(100, 116, 139, 0.35), transparent 40%);
+  }
+
+  [data-theme="dark"] .btn-shiny::after {
+    background-image: linear-gradient(90deg, transparent, rgba(100, 116, 139, 0.3), transparent);
+  }
+
+  /* AI button dark mode */
+  [data-theme="dark"] .btn-ai {
+    @apply bg-white text-slate-900;
+  }
+
+  [data-theme="dark"] .btn-ai:hover {
+    @apply bg-slate-100;
+    box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
+  }
+
+  [data-theme="dark"] .btn-ai.loading {
+    @apply bg-slate-700 text-slate-300;
+  }
+}
